@@ -14,7 +14,15 @@ load_dotenv()
 # - Em produção, defina a variável de ambiente DATABASE_URL (ex.: a URL de um
 #   banco Postgres gratuito) e ela será usada automaticamente no lugar do
 #   SQLite. "check_same_thread" só se aplica ao SQLite.
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://banco_de_dados_308a_user:otHFEVwu6r8YGpBNF7wNf9K0OvzV58EZ@dpg-dalvpgff3r2c73dugpqg-a.oregon-postgres.render.com/banco_de_dados_308a")
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DATABASE_URL:
+    DATABASE_URL = "sqlite:///banco.db"
+
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+
+db = create_engine(DATABASE_URL, connect_args=connect_args)
+
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 db = create_engine(DATABASE_URL, connect_args=connect_args)
 
