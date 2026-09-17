@@ -24,7 +24,7 @@
 // ao publicar o backend (ex.: "https://tcc-restaurante-backend.onrender.com").
 // ---------------------------------------------------------------------------
 const URL_BACKEND_LOCAL = "http://127.0.0.1:8000";
-const URL_BACKEND_PRODUCAO = "https://SEU-BACKEND-AQUI.onrender.com";
+const URL_BACKEND_PRODUCAO = "https://tcc-restaurante-8ecn.onrender.com";
 
 const ehLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const API_BASE_URL = ehLocal ? URL_BACKEND_LOCAL : URL_BACKEND_PRODUCAO;
