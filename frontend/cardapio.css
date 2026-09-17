@@ -1,0 +1,194 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    background-image: 
+        linear-gradient(rgba(10, 8, 9, 0.88), rgba(10, 8, 9, 0.94)),
+        url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=1920&auto=format&fit=crop');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    color: #ffffff;
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 100px;
+    background: rgba(138, 35, 33, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 4px 0 25px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 0;
+    gap: 25px;
+    z-index: 10;
+}
+
+.sidebar-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 500;
+    width: 75px;
+    padding: 12px 0;
+    border-radius: 12px;
+    transition: all 0.25s ease;
+}
+
+.sidebar-item:hover, .sidebar-item.active {
+    background-color: #ffffff;
+    color: #7a1f1d;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    transform: translateY(-2px);
+}
+
+.sidebar-item i {
+    width: 20px;
+    height: 20px;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+}
+
+.main-content {
+    flex: 1;
+    padding: 40px;
+    max-width: 1200px;
+}
+
+.header-title h1 {
+    font-size: 28px;
+    color: #ffffff;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.header-title p {
+    color: #cbd5e0;
+    font-size: 14px;
+    margin-top: 4px;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+
+.categorias {
+    display: flex;
+    gap: 12px;
+    margin: 25px 0 35px 0;
+}
+
+.cat-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 10px 22px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #f7fafc;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: all 0.25s ease;
+}
+
+.cat-btn.active, .cat-btn:hover {
+    background: linear-gradient(135deg, #8a2321 0%, #611816 100%);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.3);
+    box-shadow: 0 4px 15px rgba(122, 31, 29, 0.5);
+    transform: translateY(-2px);
+}
+
+.cardapio-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px;
+}
+
+.prato-card {
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.prato-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6), 0 0 15px rgba(138, 35, 33, 0.3);
+}
+
+.prato-img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+}
+
+.prato-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+
+.prato-body h3 {
+    font-size: 16px;
+    color: #1a202c;
+    margin-bottom: 6px;
+}
+
+.prato-body p {
+    font-size: 13px;
+    color: #4a5568;
+    line-height: 1.4;
+    margin-bottom: 18px;
+    flex: 1;
+}
+
+.prato-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #edf2f7;
+    padding-top: 14px;
+}
+
+.prato-preco {
+    font-size: 17px;
+    font-weight: 700;
+    color: #7a1f1d;
+}
+
+.btn-pedir {
+    background: linear-gradient(135deg, #8a2321 0%, #611816 100%);
+    color: #ffffff;
+    text-decoration: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 3px 10px rgba(122, 31, 29, 0.3);
+    transition: all 0.2s ease;
+}
+
+.btn-pedir:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(122, 31, 29, 0.5);
+}

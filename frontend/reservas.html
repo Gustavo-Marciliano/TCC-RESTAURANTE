@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reserva de Mesas | Restaurante</title>
+    
+    <!-- Linkando o arquivo CSS que você acabou de salvar -->
+    <link rel="stylesheet" href="reservas.css">
+
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="api.js"></script>
+</head>
+<body class="page-reservas">
+
+    <!-- Menu Lateral -->
+    <aside class="sidebar">
+        <a href="index.html" class="sidebar-item">
+            <i data-lucide="home"></i>
+            Início
+        </a>
+        <a href="cardapio.html" class="sidebar-item">
+            <i data-lucide="utensils-crossed"></i>
+            Cardápio
+        </a>
+        <a href="reservas.html" class="sidebar-item active">
+            <i data-lucide="calendar"></i>
+            Reservas
+        </a>
+        <a href="pedidos.html" class="sidebar-item">
+            <i data-lucide="clipboard-list"></i>
+            Pedidos
+        </a>
+        <a href="conta.html" class="sidebar-item">
+            <i data-lucide="user"></i>
+            Minha Conta
+        </a>
+        <a href="login.html" class="sidebar-item sidebar-bottom">
+            <i data-lucide="log-out"></i>
+            Sair
+        </a>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-content">
+        <header class="page-header">
+            <h1>Reserva de Mesas</h1>
+            <p>Escolha a data, horário e a mesa ideal para você.</p>
+        </header>
+
+        <div id="areaCliente">
+        <div class="banner-mensagem" id="bannerMensagem"></div>
+
+        <div class="booking-container">
+            <!-- Formulário -->
+            <div class="booking-card">
+                <div class="form-group">
+                    <label>1. Escolha a data</label>
+                    <div class="calendar-header">
+                        <button class="calendar-nav-btn" onclick="changeMonth(-1)">&lt;</button>
+                        <div class="calendar-selects">
+                            <select id="select-month" onchange="renderCalendar(); carregarMesas();">
+                                <option value="0">Janeiro</option>
+                                <option value="1">Fevereiro</option>
+                                <option value="2">Março</option>
+                                <option value="3">Abril</option>
+                                <option value="4">Maio</option>
+                                <option value="5">Junho</option>
+                                <option value="6">Julho</option>
+                                <option value="7">Agosto</option>
+                                <option value="8" selected>Setembro</option>
+                                <option value="9">Outubro</option>
+                                <option value="10">Novembro</option>
+                                <option value="11">Dezembro</option>
+                            </select>
+                            <select id="select-year" onchange="renderCalendar(); carregarMesas();">
+                                <option value="2025">2025</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                            </select>
+                        </div>
+                        <button class="calendar-nav-btn" onclick="changeMonth(1)">&gt;</button>
+                    </div>
+
+                    <div class="calendar-grid">
+                        <div class="day-name">Dom</div>
+                        <div class="day-name">Seg</div>
+                        <div class="day-name">Ter</div>
+                        <div class="day-name">Qua</div>
+                        <div class="day-name">Qui</div>
+                        <div class="day-name">Sex</div>
+                        <div class="day-name">Sáb</div>
+                    </div>
+                    <div class="calendar-grid" id="calendar-days"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="select-time">2. Escolha o horário</label>
+                    <select id="select-time" class="custom-select" onchange="carregarMesas()">
+                        <optgroup label="Almoço">
+                            <option value="12:00">12:00</option>
+                            <option value="12:30">12:30</option>
+                            <option value="13:00">13:00</option>
+                            <option value="13:30">13:30</option>
+                            <option value="14:00">14:00</option>
+                        </optgroup>
+                        <optgroup label="Jantar">
+                            <option value="19:00" selected>19:00</option>
+                            <option value="19:30">19:30</option>
+                            <option value="20:00">20:00</option>
+                            <option value="20:30">20:30</option>
+                            <option value="21:00">21:00</option>
+                            <option value="21:30">21:30</option>
+                            <option value="22:00">22:00</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="select-people">3. Número de pessoas</label>
+                    <select id="select-people" class="custom-select" onchange="atualizarConfirmBox()">
+                        <option value="2">2 pessoas</option>
+                        <option value="4" selected>4 pessoas</option>
+                        <option value="6">6 pessoas</option>
+                        <option value="8">8 pessoas ou mais</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="telefoneContato">4. Telefone para contato</label>
+                    <input type="tel" id="telefoneContato" placeholder="(11) 99999-9999">
+                    <p class="form-hint">Obrigatório apenas na sua primeira reserva.</p>
+                </div>
+
+                <button class="btn-action" onclick="carregarMesas()">Buscar mesas disponíveis</button>
+            </div>
+
+            <!-- Mapa do Salão -->
+            <div class="map-section">
+                <div class="map-header">
+                    <h2>Mapa do Salão</h2>
+                    <div class="status-legend">
+                        <div class="legend-item"><span class="dot available"></span> Disponível</div>
+                        <div class="legend-item"><span class="dot selected"></span> Selecionada</div>
+                        <div class="legend-item"><span class="dot occupied"></span> Indisponível</div>
+                    </div>
+                </div>
+
+                <div class="tables-grid" id="tables-grid">
+                    <p style="grid-column: 1 / -1; color:#a0aec0; font-size:13px;">Carregando mesas...</p>
+                </div>
+
+                <div class="confirm-box" id="confirmBox">
+                    <div class="confirm-box-info">
+                        <h4 id="confirmBoxTitulo">Mesa</h4>
+                        <p id="confirmBoxInfo"></p>
+                    </div>
+                    <button class="btn-action" id="btnConfirmarReserva" onclick="confirmarReserva()">Confirmar Reserva</button>
+                </div>
+            </div>
+
+            <!-- Aviso -->
+            <div class="notice-banner">
+                <i data-lucide="info"></i>
+                <span>Toda reserva feita aqui já fica confirmada na hora — não é necessário aguardar e-mail.</span>
+            </div>
+
+            <!-- Minhas Reservas -->
+            <div class="minhas-reservas">
+                <div class="minhas-reservas-header">
+                    <h2>Minhas Reservas</h2>
+                    <button class="btn-atualizar" onclick="carregarMinhasReservas()">
+                        <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Atualizar
+                    </button>
+                </div>
+                <div id="listaMinhasReservas">
+                    <p style="font-size: 13px; color: #a0aec0;">Carregando...</p>
+                </div>
+            </div>
+        </div>
+        </div>
+    </main>
+
+    <script>
+        criarIconesSeDisponivel();
+        exigirLogin();
+
+        let selectedDay = 15;
+        let mesas = [];
+        let mesaSelecionada = null;
+
+        function renderCalendar() {
+            const monthSelect = document.getElementById('select-month');
+            const yearSelect = document.getElementById('select-year');
+            const calendarDays = document.getElementById('calendar-days');
+
+            const month = parseInt(monthSelect.value);
+            const year = parseInt(yearSelect.value);
+
+            calendarDays.innerHTML = '';
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.classList.add('day-number', 'empty');
+                calendarDays.appendChild(emptyDiv);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayDiv = document.createElement('div');
+                dayDiv.classList.add('day-number');
+                dayDiv.innerText = day;
+
+                if (day === selectedDay) {
+                    dayDiv.classList.add('selected');
+                }
+
+                dayDiv.onclick = function() {
+                    selectedDay = day;
+                    renderCalendar();
+                    carregarMesas();
+                };
+
+                calendarDays.appendChild(dayDiv);
+            }
+        }
+
+        function changeMonth(direction) {
+            const monthSelect = document.getElementById('select-month');
+            const yearSelect = document.getElementById('select-year');
+
+            let currentMonth = parseInt(monthSelect.value);
+            let currentYear = parseInt(yearSelect.value);
+
+            currentMonth += direction;
+
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear -= 1;
+            } else if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear += 1;
+            }
+
+            monthSelect.value = currentMonth;
+            yearSelect.value = currentYear;
+
+            renderCalendar();
+            carregarMesas();
+        }
+
+        // -------------------------------------------------------------
+        // Mensagens (banner de sucesso/erro no topo)
+        // -------------------------------------------------------------
+        function mostrarMensagem(tipo, textoHtml) {
+            const banner = document.getElementById('bannerMensagem');
+            banner.className = `banner-mensagem visivel ${tipo}`;
+            banner.innerHTML = textoHtml;
+        }
+
+        function esconderMensagem() {
+            document.getElementById('bannerMensagem').className = 'banner-mensagem';
+        }
+
+        // -------------------------------------------------------------
+        // Mapa de mesas (dados reais vindos de GET /mesas/)
+        // -------------------------------------------------------------
+        async function carregarMesas() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = '<p style="grid-column: 1 / -1; color:#a0aec0; font-size:13px;">Carregando mesas...</p>';
+            try {
+                // Passa a data/horário escolhidos para que o backend calcule
+                // quais mesas estão livres NAQUELE horário específico — uma
+                // mesa reservada para amanhã pode estar livre depois de amanhã.
+                const dataReserva = encodeURIComponent(obterDataReservaISO());
+                mesas = await apiFetch(`/mesas/?data_reserva=${dataReserva}`);
+                mesaSelecionada = null;
+                renderizarMesas();
+                atualizarConfirmBox();
+            } catch (erro) {
+                grid.innerHTML = `<p style="grid-column: 1 / -1; color:#f87171; font-size:13px;">${erro.message}</p>`;
+            }
+        }
+
+        function renderizarMesas() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = '';
+
+            if (mesas.length === 0) {
+                grid.innerHTML = '<p style="grid-column: 1 / -1; color:#a0aec0; font-size:13px;">Nenhuma mesa cadastrada ainda.</p>';
+                return;
+            }
+
+            mesas.slice().sort((a, b) => a.numero - b.numero).forEach(mesa => {
+                const div = document.createElement('div');
+                let classe = 'table-card';
+                // status 1 = disponível, 0 = reservada (ver constants.py do backend)
+                if (mesaSelecionada === mesa.id) classe += ' selected';
+                else if (mesa.status === 1) classe += ' available';
+                else classe += ' occupied';
+
+                div.className = classe;
+                div.textContent = String(mesa.numero).padStart(2, '0');
+
+                if (mesa.status === 1) {
+                    div.onclick = () => selecionarMesa(mesa.id);
+                }
+                grid.appendChild(div);
+            });
+        }
+
+        function selecionarMesa(idMesa) {
+            mesaSelecionada = idMesa;
+            renderizarMesas();
+            atualizarConfirmBox();
+        }
+
+        function atualizarConfirmBox() {
+            const box = document.getElementById('confirmBox');
+            const mesa = mesas.find(m => m.id === mesaSelecionada);
+
+            if (!mesa) {
+                box.classList.remove('visivel');
+                box.style.display = 'none';
+                return;
+            }
+
+            box.style.display = 'flex';
+            document.getElementById('confirmBoxTitulo').textContent = `Mesa ${String(mesa.numero).padStart(2, '0')}`;
+
+            const pessoasDesejadas = parseInt(document.getElementById('select-people').value);
+            let infoHtml = `<span>👤 ${mesa.capacidade} lugares</span>`;
+            if (mesa.capacidade < pessoasDesejadas) {
+                infoHtml += `<span style="color:#f6ad55;">⚠ comporta menos que o solicitado</span>`;
+            }
+            document.getElementById('confirmBoxInfo').innerHTML = infoHtml;
+        }
+
+        function obterDataReservaISO() {
+            const month = parseInt(document.getElementById('select-month').value) + 1;
+            const year = parseInt(document.getElementById('select-year').value);
+            const time = document.getElementById('select-time').value;
+            const mm = String(month).padStart(2, '0');
+            const dd = String(selectedDay).padStart(2, '0');
+            return `${year}-${mm}-${dd}T${time}:00`;
+        }
+
+        async function confirmarReserva() {
+            if (!mesaSelecionada) {
+                mostrarMensagem('erro', 'Selecione uma mesa disponível no mapa antes de confirmar.');
+                return;
+            }
+
+            esconderMensagem();
+            const btn = document.getElementById('btnConfirmarReserva');
+            btn.disabled = true;
+            btn.textContent = 'Confirmando...';
+
+            const payload = { id_mesa: mesaSelecionada, data_reserva: obterDataReservaISO() };
+            const telefone = document.getElementById('telefoneContato').value.trim();
+            if (telefone) payload.contato = telefone;
+
+            try {
+                await apiFetch('/reservas/', { method: 'POST', body: JSON.stringify(payload) });
+                mostrarMensagem('sucesso', 'Reserva confirmada com sucesso! Agora você já pode fazer pedidos para essa mesa na aba "Pedidos".');
+                mesaSelecionada = null;
+                await carregarMesas();
+                await carregarMinhasReservas();
+            } catch (erro) {
+                if (erro.status === 400 && /contato/i.test(erro.message)) {
+                    mostrarMensagem('erro', `${erro.message}.`);
+                    document.getElementById('telefoneContato').focus();
+                } else {
+                    mostrarMensagem('erro', erro.message);
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Confirmar Reserva';
+            }
+        }
+
+        // -------------------------------------------------------------
+        // Minhas Reservas
+        // -------------------------------------------------------------
+        async function carregarMinhasReservas() {
+            const container = document.getElementById('listaMinhasReservas');
+            container.innerHTML = '<p style="font-size: 13px; color: #a0aec0;">Carregando...</p>';
+
+            try {
+                const reservas = await apiFetch('/reservas/');
+                if (reservas.length === 0) {
+                    container.innerHTML = '<p style="font-size: 13px; color: #a0aec0;">Você ainda não tem nenhuma reserva.</p>';
+                    return;
+                }
+
+                container.innerHTML = '';
+                reservas.slice().reverse().forEach(r => {
+                    const mesa = mesas.find(m => m.id === r.id_mesa);
+                    const numeroMesa = mesa ? String(mesa.numero).padStart(2, '0') : r.id_mesa;
+                    const status = STATUS_RESERVA[r.status] || { texto: 'Desconhecido', cor: '#a0aec0' };
+                    const dataFormatada = new Date(r.data_reserva).toLocaleString('pt-BR', {
+                        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+                    });
+
+                    const card = document.createElement('div');
+                    card.className = 'reserva-card';
+                    card.innerHTML = `
+                        <div class="reserva-card-topo">
+                            <strong>Mesa ${numeroMesa}</strong>
+                            <span class="status-badge" style="background:${status.cor};">${status.texto}</span>
+                        </div>
+                        <div class="reserva-card-info">${dataFormatada}</div>
+                        ${r.status === 1 ? `<button class="btn-cancelar-reserva" data-id="${r.id}">Cancelar</button>` : ''}
+                    `;
+                    container.appendChild(card);
+                });
+
+                container.querySelectorAll('.btn-cancelar-reserva').forEach(botao => {
+                    botao.addEventListener('click', () => cancelarReserva(botao.dataset.id));
+                });
+            } catch (erro) {
+                container.innerHTML = `<p style="font-size: 13px; color:#f87171;">${erro.message}</p>`;
+            }
+        }
+
+        async function cancelarReserva(idReserva) {
+            if (!confirm('Tem certeza que deseja cancelar essa reserva?')) return;
+            try {
+                await apiFetch(`/reservas/cancelar/${idReserva}`, { method: 'POST' });
+                mostrarMensagem('sucesso', 'Reserva cancelada e mesa liberada com sucesso.');
+                await carregarMesas();
+                await carregarMinhasReservas();
+            } catch (erro) {
+                mostrarMensagem('erro', erro.message);
+            }
+        }
+
+        if (estaLogado()) {
+            atualizarNavAuth();
+            if (bloquearSeNaoForCliente('areaCliente')) {
+                document.addEventListener('DOMContentLoaded', renderCalendar);
+                carregarMesas();
+                carregarMinhasReservas();
+            }
+        }
+    </script>
+</body>
+</html>

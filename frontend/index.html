@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Início | Sabor & Sofisticação</title>
+    
+    <link rel="stylesheet" href="reset.css">
+    <link rel="stylesheet" href="anuncios.css">
+    <link rel="stylesheet" href="bottom.css">
+</head>
+
+<body>
+
+<header>
+    <nav class="navbar">
+        <a href="index.html">
+            <img src="img/CHEN.png" alt="Logo">
+        </a>
+
+        <ul class="menu">
+            <li><a href="index.html" class="active">Início</a></li>
+            <li><a href="reservas.html">Reservas</a></li>
+            <li><a href="cardapio.html">Cardápio</a></li>
+        </ul>
+
+        <ul class="auth">
+            <li><a href="login.html" class="btn-login">Login</a></li>
+            <li><a href="cadastro.html" class="btn-cadastro">Cadastro</a></li>
+        </ul>
+    </nav>
+</header>
+
+<!-- Fundo com carrossel de fotos do restaurante e desfoque -->
+<main class="hero-slider-bg">
+    <div class="slides">
+        <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1400&q=85" class="slide active" alt="Ambiente">
+        <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1400&q=85" class="slide" alt="Prato Chefe">
+        <img src="https://images.unsplash.com/photo-1544025162-d76694265947?w=1400&q=85" class="slide" alt="Mesa Jantar">
+        <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1400&q=85" class="slide" alt="Gastronomia">
+    </div>
+    <div class="slider-overlay"></div>
+
+    <div class="hero-content-wrapper">
+        <div class="hero-text-side">
+            <h1>Sabor & Sofisticação à sua mesa</h1>
+            <p>Esqueça o comum. Conectamos ingredientes selecionados e técnicas artesanais para proporcionar uma experiência sensorial única na sua noite.</p>
+            
+            <div class="hero-buttons">
+                <a href="cardapio.html" class="btn-primary">Explorar Cardápio</a>
+                <a href="reservas.html" class="btn-secondary">Garantir Mesa</a>
+            </div>
+        </div>
+
+        <div class="hero-visual-side">
+            <div class="image-card main-img">
+                <img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&q=80" alt="Ambiente">
+            </div>
+            <div class="image-card sub-img-1">
+                <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&q=80" alt="Prato Chefe">
+            </div>
+            <div class="image-card sub-img-2">
+                <img src="https://images.unsplash.com/photo-1544025162-d76694265947?w=600&q=80" alt="Mesa">
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    <div class="footer-col">
+        <h6>Sobre nós</h6>
+        <p class="fonte">Oferecemos a melhor experiência gastronômica com ingredientes selecionados e um ambiente sofisticado.</p>
+    </div>
+
+    <div class="footer-col">
+        <h3>Horário de atendimento</h3>
+        <p class="fonte">Segunda a sexta - 12h às 15h e 19h às 23h<br>Sábado e domingo - 12h às 23h</p>
+    </div>
+
+    <div class="footer-col">
+        <h3>Formas de pagamento</h3>
+        <p class="fonte">Pix, Cartões de Crédito/Débito e Dinheiro</p>
+    </div>
+</footer>
+
+<script src="api.js"></script>
+<script src="script.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", atualizarNavAuth);
+</script>
+</body>
+</html>

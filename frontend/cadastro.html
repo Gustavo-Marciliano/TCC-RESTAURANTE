@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro | Seu Restaurante</title>
+    <link rel="stylesheet" href="auth.css">
+    <style>
+        .form-error {
+            display: none;
+            background: rgba(220, 38, 38, 0.1);
+            border: 1px solid rgba(220, 38, 38, 0.4);
+            color: #fca5a5;
+            font-size: 0.85rem;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+        .form-sucesso {
+            display: none;
+            background: rgba(72, 187, 120, 0.12);
+            border: 1px solid rgba(72, 187, 120, 0.4);
+            color: #9ae6b4;
+            font-size: 0.85rem;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+
+<header class="header-nav">
+    <nav class="navbar" aria-label="Navegação principal">
+        <a href="index.html">
+            <img src="img/CHEN.png" alt="Logo">
+        </a>
+
+        <ul class="menu">
+            <li><a href="index.html">Início</a></li>
+            <li><a href="reservas.html">Reservas</a></li>
+            <li><a href="cardapio.html">Cardápio</a></li>
+        </ul>
+
+        <ul class="auth">
+            <li><a href="login.html">Login</a></li>
+            <li><a href="cadastro.html" class="active">Cadastro</a></li>
+        </ul>
+    </nav>
+</header>
+
+<main class="container-formulario">
+    <form class="formulario" id="formCadastro" novalidate>
+        <h2>Criar Conta</h2>
+        <p class="subtitulo">Preencha os dados abaixo para se cadastrar</p>
+
+        <p class="form-error" id="formError"></p>
+        <p class="form-sucesso" id="formSucesso"></p>
+
+        <div class="input-group">
+            <label for="nome">Nome</label>
+            <input type="text" id="nome" name="nome" placeholder="Digite seu nome completo" required>
+        </div>
+
+        <div class="input-group">
+            <label for="email">E-mail</label>
+            <input type="email" id="email" name="email" placeholder="seuemail@exemplo.com" required>
+        </div>
+        
+        <div class="input-group">
+            <label for="senha">Senha</label>
+            <input type="password" id="senha" name="senha" placeholder="Crie uma senha forte" required>
+        </div>
+        
+        <div class="input-group">
+            <label for="confirmar-senha">Confirmar a Senha</label>
+            <input type="password" id="confirmar-senha" name="confirmar-senha" placeholder="Confirme sua senha" required>
+        </div>
+
+        <button type="submit" id="btnSubmit">Cadastrar</button>
+
+        <p class="link-cadastro">
+            Já possui uma conta? <a href="login.html">Faça Login</a>
+        </p>
+    </form>
+</main>
+
+<script src="api.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", atualizarNavAuth);
+
+    const formulario = document.getElementById("formCadastro");
+    const erroEl = document.getElementById("formError");
+    const sucessoEl = document.getElementById("formSucesso");
+    const btnSubmit = document.getElementById("btnSubmit");
+
+    formulario.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        erroEl.style.display = "none";
+        sucessoEl.style.display = "none";
+
+        const nome = document.getElementById("nome").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const confirmarSenha = document.getElementById("confirmar-senha").value.trim();
+        const senha = document.getElementById("senha").value;
+
+        if (senha !== confirmarSenha) {
+            erroEl.textContent = "As senhas informadas não coincidem!";
+            erroEl.style.display = "block";
+            return;
+        }
+
+        if (!formulario.checkValidity()) {
+            formulario.reportValidity();
+            return;
+        }
+
+        btnSubmit.disabled = true;
+        btnSubmit.textContent = "Cadastrando...";
+
+        try {
+            await apiFetch("/auth/criar_conta", {
+                method: "POST",
+                body: JSON.stringify({ nome, email, senha }),
+            });
+
+            sucessoEl.textContent = "Cadastro realizado com sucesso! Redirecionando para o login...";
+            sucessoEl.style.display = "block";
+            formulario.reset();
+
+            setTimeout(() => {
+                window.location.href = "login.html";
+            }, 1500);
+        } catch (erro) {
+            erroEl.textContent = erro.message;
+            erroEl.style.display = "block";
+            btnSubmit.disabled = false;
+            btnSubmit.textContent = "Cadastrar";
+        }
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,194 @@
+from datetime import datetime, timedelta, timezone
+from typing import List
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordRequestForm
+from jose import jwt
+from sqlalchemy.orm import Session
+
+from constants import ADMIN, CLIENTE, FUNCIONARIO
+from dependencies import pegar_sessao, verificar_admin, verificar_staff, verificar_token
+from main import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY, bcrypt_context
+from models import Clientes, Usuario
+from schemas import ClienteDetalheSchema, LoginSchema, UsuarioResponseSchema, UsuarioSchema, UsuarioStaffSchema
+
+auth_router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+
+def nome_tipo_usuario(tipo: int) -> str:
+    return {CLIENTE: "Cliente", FUNCIONARIO: "Funcionário", ADMIN: "Administrador"}.get(tipo, "Desconhecido")
+
+
+def criar_token(id_usuario: int, duracao_token: timedelta = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)) -> str:
+    data_expiracao = datetime.now(timezone.utc) + duracao_token
+    dic_info = {"sub": str(id_usuario), "exp": data_expiracao}  # sub = dono do token | exp = data de expiração
+    return jwt.encode(dic_info, SECRET_KEY, ALGORITHM)
+
+
+def autenticar_usuario(email: str, senha: str, session: Session):
+    usuario = session.query(Usuario).filter(Usuario.email == email).first()
+    if not usuario:
+        return False
+    if not bcrypt_context.verify(senha, usuario.senha):
+        return False
+    return usuario
+
+
+# dominio/auth/ -> rota de autenticação
+@auth_router.get("/")
+async def home():
+    """Rota padrão de autenticação do sistema."""
+    return {"mensagem": "Você acessou a rota de autenticação!", "autenticado": False}
+
+
+@auth_router.post("/criar_conta", response_model=UsuarioResponseSchema)
+async def criar_conta(usuario_schema: UsuarioSchema, session: Session = Depends(pegar_sessao)):
+    """
+    Cadastro público de usuário. Todo cadastro feito por aqui entra sempre
+    como CLIENTE (tipo 0).
+
+    Importante: nesse ponto o usuário ainda NÃO pode fazer pedidos. Ele só se
+    torna um "cliente" de fato (com registro na tabela de clientes) quando
+    faz a primeira reserva de mesa, através de POST /reservas.
+    """
+    usuario_existente = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
+    if usuario_existente:
+        raise HTTPException(status_code=400, detail="Já existe um usuário cadastrado com esse e-mail")
+
+    senha_criptografada = bcrypt_context.hash(usuario_schema.senha)
+    novo_usuario = Usuario(
+        nome=usuario_schema.nome,
+        email=usuario_schema.email,
+        senha=senha_criptografada,
+        ativo=usuario_schema.ativo if usuario_schema.ativo is not None else 1,
+        tipo=CLIENTE,
+    )
+    session.add(novo_usuario)
+    session.commit()
+    session.refresh(novo_usuario)
+    return novo_usuario
+
+
+@auth_router.post("/criar_funcionario", response_model=UsuarioResponseSchema)
+async def criar_funcionario(
+    usuario_schema: UsuarioStaffSchema,
+    session: Session = Depends(pegar_sessao),
+    usuario_logado: Usuario = Depends(verificar_admin),
+):
+    """
+    Cria uma conta de FUNCIONARIO ou ADMIN.
+    Só o admin pode criar esse tipo de conta (funcionário não tem esse poder).
+    """
+    if usuario_schema.tipo not in (FUNCIONARIO, ADMIN):
+        raise HTTPException(status_code=400, detail="Tipo inválido. Use 1 para funcionário ou 2 para administrador")
+
+    usuario_existente = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
+    if usuario_existente:
+        raise HTTPException(status_code=400, detail="Já existe um usuário cadastrado com esse e-mail")
+
+    senha_criptografada = bcrypt_context.hash(usuario_schema.senha)
+    novo_usuario = Usuario(
+        nome=usuario_schema.nome,
+        email=usuario_schema.email,
+        senha=senha_criptografada,
+        ativo=usuario_schema.ativo if usuario_schema.ativo is not None else 1,
+        tipo=usuario_schema.tipo,
+    )
+    session.add(novo_usuario)
+    session.commit()
+    session.refresh(novo_usuario)
+    return novo_usuario
+
+
+@auth_router.get("/usuarios", response_model=List[UsuarioResponseSchema])
+async def listar_usuarios(session: Session = Depends(pegar_sessao), usuario_logado: Usuario = Depends(verificar_admin)):
+    """Lista todos os usuários cadastrados. Somente admin."""
+    return session.query(Usuario).all()
+
+
+@auth_router.get("/me", response_model=UsuarioResponseSchema)
+async def meus_dados(usuario_logado: Usuario = Depends(verificar_token)):
+    """Retorna os dados do usuário autenticado no momento."""
+    return usuario_logado
+
+
+@auth_router.get("/clientes/{id_cliente}", response_model=ClienteDetalheSchema)
+async def buscar_cliente(
+    id_cliente: int,
+    session: Session = Depends(pegar_sessao),
+    usuario_logado: Usuario = Depends(verificar_staff),
+):
+    """Busca nome, email, contato e tipo de um cliente pelo id do cliente. Acesso: funcionário ou admin."""
+    cliente = session.query(Clientes).filter(Clientes.id == id_cliente).first()
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+
+    usuario = cliente.usuario  # relationship já definida em Clientes -> Usuario
+
+    return ClienteDetalheSchema(
+        nome=usuario.nome,
+        email=usuario.email,
+        contato=cliente.contato,
+        tipo=usuario.tipo,
+    )
+
+@auth_router.delete("/usuarios/{id_usuario}")
+async def excluir_conta(
+    id_usuario: int,
+    session: Session = Depends(pegar_sessao),
+    usuario_logado: Usuario = Depends(verificar_admin),
+):
+    """
+    Exclui um cadastro de usuário (e, em cascata, o cliente/reservas/pedidos
+    ligados a ele). Somente admin tem permissão para deletar cadastros.
+    """
+    usuario = session.query(Usuario).filter(Usuario.id == id_usuario).first()
+    if not usuario:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    if usuario.id == usuario_logado.id:
+        raise HTTPException(status_code=400, detail="Você não pode excluir a própria conta enquanto está logado nela")
+
+    session.delete(usuario)
+    session.commit()
+    return {"mensagem": "Usuário deletado com sucesso!"}
+
+@auth_router.post("/login")
+async def login(login_schema: LoginSchema, session: Session = Depends(pegar_sessao)):
+    usuario = autenticar_usuario(login_schema.email, login_schema.senha, session)
+    if not usuario:
+        raise HTTPException(status_code=400, detail="Usuário não encontrado ou credenciais inválidas")
+
+    access_token = criar_token(usuario.id)
+    refresh_token = criar_token(usuario.id, duracao_token=timedelta(days=7))
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "Bearer",
+        "tipo_usuario": nome_tipo_usuario(usuario.tipo),
+    }
+
+
+@auth_router.post("/login-form")
+async def login_form(dados_formulario: OAuth2PasswordRequestForm = Depends(), session: Session = Depends(pegar_sessao)):
+    """Mesma coisa que /login, mas no formato de formulário (usado pelo botão 'Authorize' do Swagger)."""
+    usuario = autenticar_usuario(dados_formulario.username, dados_formulario.password, session)
+    if not usuario:
+        raise HTTPException(status_code=400, detail="Usuário não encontrado ou credenciais inválidas")
+
+    access_token = criar_token(usuario.id)
+    refresh_token = criar_token(usuario.id, duracao_token=timedelta(days=7))
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "Bearer",
+    }
+
+
+@auth_router.get("/refresh")
+async def use_refresh_token(usuario: Usuario = Depends(verificar_token)):
+    access_token = criar_token(usuario.id)
+    return {
+        "access_token": access_token,
+        "token_type": "Bearer",
+    }

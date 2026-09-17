@@ -1,0 +1,471 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    background-image: 
+        linear-gradient(rgba(10, 8, 9, 0.88), rgba(10, 8, 9, 0.94)),
+        url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=1920&auto=format&fit=crop');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    color: #ffffff;
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 100px;
+    background: #670101;
+    box-shadow: 4px 0 25px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px 0;
+    gap: 25px;
+    z-index: 10;
+}
+
+.sidebar-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: rgba(255, 255, 255, 0.7);
+    text-decoration: none;
+    font-size: 11px;
+    font-weight: 500;
+    width: 75px;
+    padding: 12px 0;
+    border-radius: 12px;
+    transition: all 0.25s ease;
+}
+
+.sidebar-item:hover, .sidebar-item.active {
+    background-color: #ffffff;
+    color: #7a1f1d;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transform: translateY(-2px);
+}
+
+.sidebar-item i {
+    width: 26px;
+    height: 26px;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+}
+
+.main-content {
+    flex: 1;
+    padding: 40px;
+    max-width: 1200px;
+}
+
+.header-title h1 {
+    font-size: 28px;
+    color: #ffffff;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.header-title p {
+    color: #a0aec0;
+    font-size: 14px;
+    margin-top: 4px;
+}
+
+.categorias {
+    display: flex;
+    gap: 12px;
+    margin: 25px 0 30px 0;
+}
+
+.cat-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 10px 22px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+.cat-btn.active, .cat-btn:hover {
+    background: #8a2321;
+    border-color: #8a2321;
+}
+
+.pedidos-layout {
+    display: flex;
+    gap: 30px;
+    align-items: flex-start;
+}
+
+.lista-pratos {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.prato-item {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.prato-img {
+    width: 80px;
+    height: 80px;
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.prato-info {
+    flex: 1;
+}
+
+.prato-info h3 {
+    font-size: 16px;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.prato-info p {
+    font-size: 13px;
+    color: #cbd5e0;
+    margin: 4px 0;
+}
+
+.prato-info .preco {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f6ad55;
+}
+
+.btn-add {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    transition: all 0.2s ease;
+}
+
+.btn-add:hover {
+    background: #8a2321;
+    border-color: #8a2321;
+}
+
+.resumo-card {
+    width: 380px;
+    background: rgba(20, 16, 18, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 24px;
+    color: #ffffff;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.resumo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.resumo-header h2 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.btn-icon-trash {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #a0aec0;
+    transition: color 0.2s ease;
+}
+
+.btn-icon-trash:hover {
+    color: #e53e3e;
+}
+
+.itens-selecionados {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+    min-height: 80px;
+}
+
+.item-linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14px;
+    color: #e2e8f0;
+}
+
+.item-nome {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.item-subtotal {
+    min-width: 64px;
+    text-align: right;
+}
+
+.item-qtd-controle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.item-qtd-valor {
+    min-width: 16px;
+    text-align: center;
+    font-weight: 700;
+}
+
+.btn-qtd {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.btn-qtd:hover {
+    background: #8a2321;
+    border-color: #8a2321;
+}
+
+.total-linha {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding-top: 16px;
+    margin-top: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.btn-finalizar {
+    width: 100%;
+    background: #8a2321;
+    color: #ffffff;
+    border: none;
+    padding: 14px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    margin-top: 20px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.btn-finalizar:hover {
+    background: #611816;
+}
+
+.btn-limpar {
+    width: 100%;
+    background: transparent;
+    color: #a0aec0;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 13px;
+    margin-top: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+
+.btn-limpar:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.aviso-cozinha {
+    margin-top: 25px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: #a0aec0;
+}
+/* ===========================================================
+   Adições para integração com o backend (mensagens, status e
+   a seção "Meus Pedidos"). Nada acima desta linha foi alterado.
+   =========================================================== */
+
+.banner-mensagem {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.banner-mensagem.visivel {
+    display: flex;
+}
+
+.banner-mensagem.info {
+    background: rgba(66, 153, 225, 0.12);
+    border: 1px solid rgba(66, 153, 225, 0.35);
+    color: #90cdf4;
+}
+
+.banner-mensagem.sucesso {
+    background: rgba(72, 187, 120, 0.12);
+    border: 1px solid rgba(72, 187, 120, 0.35);
+    color: #9ae6b4;
+}
+
+.banner-mensagem.erro {
+    background: rgba(229, 9, 20, 0.12);
+    border: 1px solid rgba(229, 9, 20, 0.35);
+    color: #feb2b2;
+}
+
+.banner-mensagem a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.comanda-info {
+    font-size: 12px;
+    color: #a0aec0;
+    margin-top: 6px;
+}
+
+.meus-pedidos {
+    margin-top: 30px;
+}
+
+.meus-pedidos-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.meus-pedidos-header h2 {
+    font-size: 16px;
+    color: #ffffff;
+}
+
+.btn-atualizar {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #a0aec0;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+
+.btn-atualizar:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.pedido-card {
+    background: #1c2430;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+}
+
+.pedido-card-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.pedido-card-topo strong {
+    color: #ffffff;
+    font-size: 14px;
+}
+
+.status-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    color: #0d1117;
+}
+
+.pedido-card-itens {
+    font-size: 12.5px;
+    color: #a0aec0;
+    line-height: 1.6;
+}
+
+.pedido-card-total {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #e2e8f0;
+    font-weight: 600;
+    text-align: right;
+}
+
+.banner-mensagem code {
+    background: rgba(255, 255, 255, 0.12);
+    padding: 1px 6px;
+    border-radius: 4px;
+}

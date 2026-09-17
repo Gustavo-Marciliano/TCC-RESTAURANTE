@@ -1,0 +1,298 @@
+/**
+ * api.js
+ * -----------------------------------------------------------------------
+ * Arquivo compartilhado por todas as páginas do site. Centraliza:
+ *   - endereço da API e chamadas HTTP (fetch)
+ *   - sessão do usuário (token JWT guardado no localStorage do navegador)
+ *   - mapeamento entre as categorias do cardápio (frontend) e os tipos de
+ *     produto que existem no backend
+ *   - helpers de formatação (moeda, status de pedido/reserva)
+ *
+ * Inclua este arquivo ANTES do script de cada página:
+ *   <script src="api.js"></script>
+ * -----------------------------------------------------------------------
+ */
+
+// ---------------------------------------------------------------------------
+// Endereço da API.
+// - Quando o site está aberto em "localhost" (rodando no seu computador),
+//   usa o backend local.
+// - Em qualquer outro endereço (site já publicado na internet), usa a URL
+//   pública do backend no Render.
+//
+// TROQUE a linha "URL_BACKEND_PRODUCAO" abaixo pela URL que o Render te deu
+// ao publicar o backend (ex.: "https://tcc-restaurante-backend.onrender.com").
+// ---------------------------------------------------------------------------
+const URL_BACKEND_LOCAL = "http://127.0.0.1:8000";
+const URL_BACKEND_PRODUCAO = "https://SEU-BACKEND-AQUI.onrender.com";
+
+const ehLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_BASE_URL = ehLocal ? URL_BACKEND_LOCAL : URL_BACKEND_PRODUCAO;
+
+// ---------------------------------------------------------------------------
+// Sessão do usuário (token) - guardada no localStorage do navegador
+// ---------------------------------------------------------------------------
+const AUTH_STORAGE_KEY = "restaurante_auth";
+
+function salvarSessao(dadosLogin) {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(dadosLogin));
+}
+
+function obterSessao() {
+    const bruto = localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!bruto) return null;
+    try {
+        return JSON.parse(bruto);
+    } catch {
+        return null;
+    }
+}
+
+function limparSessao() {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+
+function estaLogado() {
+    const sessao = obterSessao();
+    return !!(sessao && sessao.access_token);
+}
+
+function logout() {
+    limparSessao();
+    window.location.href = "login.html";
+}
+
+/**
+ * Recria os ícones da lucide-icons se a biblioteca tiver carregado.
+ * Usar isso em vez de chamar lucide.createIcons() diretamente evita que a
+ * página quebre inteira caso o CDN de ícones não carregue (ex.: sem
+ * internet, ad-blocker, etc.) — nesse caso só os ícones somem.
+ */
+function criarIconesSeDisponivel() {
+    if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+    }
+}
+
+/**
+ * Garante que a página só seja usada por quem está logado.
+ * Se não estiver, manda para o login guardando a página atual para
+ * voltar automaticamente depois do login.
+ */
+function exigirLogin() {
+    if (!estaLogado()) {
+        const paginaAtual = window.location.pathname.split("/").pop() || "index.html";
+        window.location.href = `login.html?redirect=${encodeURIComponent(paginaAtual)}`;
+    }
+}
+
+/**
+ * As telas de Pedidos e Reservas são feitas para CLIENTES. Se uma conta de
+ * Funcionário/Administrador estiver logada, a API corretamente recusa
+ * operações como abrir comanda (ela pede um id_cliente que o site não tem
+ * como fornecer) — em vez de deixar esse erro técnico aparecer pro usuário,
+ * mostramos aqui uma explicação amigável e paramos por aí.
+ *
+ * Retorna true se a página pode seguir carregando normalmente (é cliente).
+ */
+function bloquearSeNaoForCliente(idContainer) {
+    const sessao = obterSessao();
+    if (!sessao || sessao.tipo_usuario === "Cliente") return true;
+
+    const container = document.getElementById(idContainer);
+    if (container) {
+        container.innerHTML = `
+            <div class="banner-mensagem info visivel">
+                Esta conta está logada como <strong>${sessao.tipo_usuario}</strong>.
+                As telas de <em>Pedidos</em> e <em>Reservas</em> deste site são feitas
+                para clientes. Para tarefas de funcionário/administrador (cardápio,
+                mesas, comandas etc.), use a documentação interativa da API em
+                <code>/docs</code>, ou
+                <a href="#" onclick="logout(); return false;">saia e entre com uma conta de cliente</a>.
+            </div>
+        `;
+    }
+    return false;
+}
+
+/**
+ * Tenta trocar o access_token vencido por um novo, usando o refresh_token
+ * (válido por 7 dias) contra GET /auth/refresh. Retorna true se conseguiu.
+ */
+async function tentarRenovarToken() {
+    const sessao = obterSessao();
+    if (!sessao || !sessao.refresh_token) return false;
+
+    try {
+        const resposta = await fetch(`${API_BASE_URL}/auth/refresh`, {
+            headers: { Authorization: `Bearer ${sessao.refresh_token}` },
+        });
+        if (!resposta.ok) return false;
+
+        const dados = await resposta.json();
+        sessao.access_token = dados.access_token;
+        salvarSessao(sessao);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Helper central para chamar a API (adiciona o token automaticamente e
+// renova sozinho quando ele expira)
+// ---------------------------------------------------------------------------
+async function apiFetch(caminho, opcoes = {}, _tentandoDeNovo = false) {
+    const sessao = obterSessao();
+    const headers = { "Content-Type": "application/json", ...(opcoes.headers || {}) };
+
+    if (sessao && sessao.access_token) {
+        headers["Authorization"] = `Bearer ${sessao.access_token}`;
+    }
+
+    let resposta;
+    try {
+        resposta = await fetch(`${API_BASE_URL}${caminho}`, { ...opcoes, headers });
+    } catch (erroDeRede) {
+        throw new Error(
+            "Não foi possível conectar ao servidor. Verifique se a API está rodando em " + API_BASE_URL
+        );
+    }
+
+    // O token de acesso dura pouco tempo (30 minutos). Se ele expirou no meio
+    // da navegação, tenta renovar automaticamente com o refresh_token
+    // (validade de 7 dias) antes de jogar o usuário pra tela de login de novo.
+    if (resposta.status === 401 && !_tentandoDeNovo && sessao && sessao.refresh_token) {
+        const renovou = await tentarRenovarToken();
+        if (renovou) {
+            return apiFetch(caminho, opcoes, true);
+        }
+    }
+
+    const texto = await resposta.text();
+    let corpo = null;
+    if (texto) {
+        try {
+            corpo = JSON.parse(texto);
+        } catch {
+            corpo = texto;
+        }
+    }
+
+    if (!resposta.ok) {
+        if (resposta.status === 401) {
+            limparSessao();
+        }
+        const mensagem = corpo && corpo.detail ? corpo.detail : `Erro ${resposta.status} ao falar com o servidor`;
+        const erro = new Error(mensagem);
+        erro.status = resposta.status;
+        throw erro;
+    }
+
+    return corpo;
+}
+
+// ---------------------------------------------------------------------------
+// Categorias do cardápio <-> tipos de produto do backend
+// -----------------------------------------------------------------------
+// O backend guarda só 4 tipos de produto (ver constants.py): PRATO(0),
+// BEBIDA(1), SOBREMESA(2) e ENTRADA(3). O frontend usa 4 abas para
+// combinar exatamente com isso:
+//   ENTRADA(3) -> "Entradas" | PRATO(0) -> "Pratos Principais"
+//   BEBIDA(1)     -> "Bebidas"  | SOBREMESA(2) -> "Sobremesas"
+// ---------------------------------------------------------------------------
+const TIPO_PARA_CATEGORIA = { 3: "entradas", 0: "principais", 1: "bebidas", 2: "sobremesas" };
+const CATEGORIA_PARA_TIPO = { entradas: 3, principais: 0, bebidas: 1, sobremesas: 2 };
+
+const NOME_CATEGORIA = {
+    entradas: "Entradas",
+    principais: "Pratos Principais",
+    bebidas: "Bebidas",
+    sobremesas: "Sobremesas",
+};
+
+// Imagem ilustrativa por categoria. Usada apenas como RESERVA (fallback)
+// para produtos que ainda não têm uma foto própria cadastrada, ou caso a
+// foto do produto falhe ao carregar.
+const IMG_POR_CATEGORIA = {
+    entradas: "https://images.unsplash.com/photo-1572695157366-5e585ab2b69f?auto=format&fit=crop&w=600&q=80",
+    principais: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80",
+    bebidas: "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=600&q=80",
+    sobremesas: "https://images.unsplash.com/photo-1541783245831-57d6fb0926d3?auto=format&fit=crop&w=600&q=80",
+};
+
+/**
+ * Retorna a foto a usar para um produto: a foto própria dele
+ * (produto.imagem_url), quando existir, ou a imagem genérica da categoria
+ * como reserva.
+ */
+function getImagemProduto(produto, categoria) {
+    return (produto && produto.imagem_url) || IMG_POR_CATEGORIA[categoria];
+}
+
+/** Busca os produtos na API e já organiza por categoria do frontend. */
+async function carregarProdutosPorCategoria() {
+    const produtos = await apiFetch("/produtos/");
+    const porCategoria = { entradas: [], principais: [], bebidas: [], sobremesas: [] };
+    produtos.forEach((produto) => {
+        if (!produto.disponivel) return;
+        const categoria = TIPO_PARA_CATEGORIA[produto.tipo];
+        if (categoria) porCategoria[categoria].push(produto);
+    });
+    return porCategoria;
+}
+
+// ---------------------------------------------------------------------------
+// Formatação
+// ---------------------------------------------------------------------------
+function formatarMoeda(valor) {
+    return `R$ ${Number(valor).toFixed(2).replace(".", ",")}`;
+}
+
+const STATUS_PEDIDO = {
+    0: { texto: "Pendente", cor: "#f6ad55" },
+    1: { texto: "Em preparo", cor: "#63b3ed" },
+    2: { texto: "Concluído", cor: "#48bb78" },
+    3: { texto: "Cancelado", cor: "#a0aec0" },
+};
+
+const STATUS_RESERVA = {
+    1: { texto: "Ativa", cor: "#48bb78" },
+    0: { texto: "Cancelada", cor: "#a0aec0" },
+};
+
+// ---------------------------------------------------------------------------
+// Atualiza a barra de navegação de acordo com o estado de login.
+// Funciona tanto no menu de topo (index/login/cadastro/cardápio) quanto na
+// barra lateral (pedidos/reservas) - sem trocar o tipo de nenhum elemento,
+// só o texto/comportamento dos links que já existem.
+// ---------------------------------------------------------------------------
+function atualizarNavAuth() {
+    // --- Menu de topo (ul.auth com links "Login" / "Cadastro") ---
+    const listaAuth = document.querySelector("ul.auth");
+    if (listaAuth && estaLogado()) {
+        // Logado: em vez de "Login" virar "Sair", a barra de topo passa a
+        // mostrar só um ícone de usuário levando direto para "Minha Conta".
+        listaAuth.innerHTML = `
+            <li>
+                <a href="conta.html" class="btn-conta" title="Minha Conta" aria-label="Minha Conta">
+                    <img src="img/user-icon.png" alt="Minha Conta">
+                </a>
+            </li>
+        `;
+    }
+
+    // --- Barra lateral (a.sidebar-item com ícones "user" e "log-out") ---
+    document.querySelectorAll("a.sidebar-item").forEach((link) => {
+        const icone = link.querySelector("[data-lucide]");
+        if (!icone) return;
+        const nomeIcone = icone.getAttribute("data-lucide");
+
+        if (nomeIcone === "log-out") {
+            link.addEventListener("click", (evento) => {
+                evento.preventDefault();
+                logout();
+            });
+        }
+    });
+}

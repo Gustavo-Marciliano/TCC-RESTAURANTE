@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pedidos | Restaurante</title>
+    <link rel="stylesheet" href="pedidos.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="api.js"></script>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <a href="index.html" class="sidebar-item">
+            <i data-lucide="home"></i>
+            Início
+        </a>
+        <a href="cardapio.html" class="sidebar-item">
+            <i data-lucide="utensils-crossed"></i>
+            Cardápio
+        </a>
+        <a href="reservas.html" class="sidebar-item">
+            <i data-lucide="calendar"></i>
+            Reservas
+        </a>
+        <a href="pedidos.html" class="sidebar-item active">
+            <i data-lucide="clipboard-list"></i>
+            Pedidos
+        </a>
+        <a href="conta.html" class="sidebar-item">
+            <i data-lucide="user"></i>
+            Minha Conta
+        </a>
+        <a href="index.html" class="sidebar-item sidebar-bottom">
+            <i data-lucide="log-out"></i>
+            Sair
+        </a>
+    </aside>
+
+    <main class="main-content">
+        <div class="header-title">
+            <h1>Pedidos</h1>
+            <p>Faça seu pedido de forma rápida e prática.</p>
+            <p class="comanda-info" id="comandaInfo"></p>
+        </div>
+
+        <div id="areaCliente">
+        <div class="banner-mensagem" id="bannerMensagem"></div>
+
+        <div class="categorias">
+            <button class="cat-btn active" onclick="filtrarCategoria('entradas', this)">Entradas</button>
+            <button class="cat-btn" onclick="filtrarCategoria('principais', this)">Pratos Principais</button>
+            <button class="cat-btn" onclick="filtrarCategoria('bebidas', this)">Bebidas</button>
+            <button class="cat-btn" onclick="filtrarCategoria('sobremesas', this)">Sobremesas</button>
+        </div>
+
+        <div class="pedidos-layout">
+            <div class="lista-pratos" id="listaPratos"></div>
+
+            <div class="resumo-card">
+                <div class="resumo-header">
+                    <h2>Seu Pedido</h2>
+                    <button class="btn-icon-trash" onclick="limparPedido()">
+                        <i data-lucide="trash-2"></i>
+                    </button>
+                </div>
+
+                <div class="itens-selecionados" id="itensSelecionados"></div>
+
+                <div class="total-linha">
+                    <span>Total</span>
+                    <span id="valorTotal">R$ 0,00</span>
+                </div>
+
+                <button class="btn-finalizar" onclick="finalizarPedido()">Finalizar Pedido</button>
+                <button class="btn-limpar" onclick="limparPedido()">
+                    <i data-lucide="trash-2" style="width:14px; height:14px;"></i> Limpar Pedido
+                </button>
+            </div>
+        </div>
+
+        <div class="aviso-cozinha">
+            <i data-lucide="utensils"></i>
+            <span>Seu pedido será enviado para a cozinha e você será notificado em breve!</span>
+        </div>
+
+        <div class="meus-pedidos">
+            <div class="meus-pedidos-header">
+                <h2>Meus Pedidos</h2>
+                <button class="btn-atualizar" onclick="carregarMeusPedidos()">
+                    <i data-lucide="refresh-cw" style="width:14px; height:14px;"></i> Atualizar
+                </button>
+            </div>
+            <div id="listaMeusPedidos">
+                <p style="font-size: 13px; color: #a0aec0;">Carregando...</p>
+            </div>
+        </div>
+        </div>
+    </main>
+
+    <script>
+        exigirLogin();
+
+        // id do produto -> objeto do produto (usado para montar o carrinho e
+        // para exibir o nome dos itens dentro de "Meus Pedidos")
+        let produtosPorId = {};
+        let produtosPorCategoria = { entradas: [], principais: [], bebidas: [], sobremesas: [] };
+
+        // O carrinho é guardado no localStorage para não se perder quando o
+        // usuário sai da página de pedidos e volta depois.
+        const CARRINHO_STORAGE_KEY = 'carrinhoPedido';
+
+        function carregarPedidoLocal() {
+            try {
+                const bruto = localStorage.getItem(CARRINHO_STORAGE_KEY);
+                return bruto ? JSON.parse(bruto) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function salvarPedidoLocal() {
+            localStorage.setItem(CARRINHO_STORAGE_KEY, JSON.stringify(pedido));
+        }
+
+        let pedido = carregarPedidoLocal();
+        let comandaAtual = null;
+
+        async function iniciarPedidos() {
+            try {
+                produtosPorCategoria = await carregarProdutosPorCategoria();
+                Object.values(produtosPorCategoria).flat().forEach(p => { produtosPorId[p.id] = p; });
+                renderizarPratos('entradas');
+            } catch (erro) {
+                mostrarMensagem('erro', `Não foi possível carregar o cardápio: ${erro.message}`);
+            }
+
+            // Se o usuário veio do cardápio clicando em "Pedir" num prato
+            // específico, já adiciona esse item ao carrinho automaticamente.
+            const parametros = new URLSearchParams(window.location.search);
+            const idProduto = parametros.get('produto');
+            if (idProduto && produtosPorId[idProduto]) {
+                adicionarItem(Number(idProduto));
+            }
+
+            await atualizarComandaInfo();
+            await carregarMeusPedidos();
+        }
+
+        function mostrarMensagem(tipo, textoHtml) {
+            const banner = document.getElementById('bannerMensagem');
+            banner.className = `banner-mensagem visivel ${tipo}`;
+            banner.innerHTML = textoHtml;
+        }
+
+        function esconderMensagem() {
+            const banner = document.getElementById('bannerMensagem');
+            banner.className = 'banner-mensagem';
+        }
+
+        async function atualizarComandaInfo() {
+            const info = document.getElementById('comandaInfo');
+            try {
+                comandaAtual = await apiFetch('/comandas/minha');
+                info.textContent = `Comanda nº ${comandaAtual.numero} aberta em seu nome.`;
+            } catch (erro) {
+                comandaAtual = null;
+                if (erro.status === 404) {
+                    info.textContent = 'Nenhuma comanda aberta ainda — ela será aberta automaticamente no seu primeiro pedido.';
+                } else {
+                    info.textContent = '';
+                }
+            }
+        }
+
+        function renderizarPratos(categoria) {
+            const container = document.getElementById('listaPratos');
+            container.innerHTML = '';
+
+            const lista = produtosPorCategoria[categoria] || [];
+            if (lista.length === 0) {
+                container.innerHTML = '<p style="color:#8f9ba8;">Nenhum item disponível nessa categoria no momento.</p>';
+                return;
+            }
+
+            lista.forEach(prato => {
+                const div = document.createElement('div');
+                div.className = 'prato-item';
+                div.innerHTML = `
+                    <img src="${getImagemProduto(prato, categoria)}" class="prato-img" alt="${prato.nome}"
+                         onerror="this.onerror=null; this.src='${IMG_POR_CATEGORIA[categoria]}';">
+                    <div class="prato-info">
+                        <h3>${prato.nome}</h3>
+                        <p>${prato.descricao || ''}</p>
+                        <span class="preco">${formatarMoeda(prato.preco)}</span>
+                    </div>
+                    <button class="btn-add" onclick="adicionarItem(${prato.id})">+</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function atualizarResumo() {
+            const container = document.getElementById('itensSelecionados');
+            container.innerHTML = '';
+            let total = 0;
+
+            if (pedido.length === 0) {
+                container.innerHTML = '<p style="font-size: 13px; color: #a0aec0;">Nenhum item selecionado.</p>';
+            } else {
+                pedido.forEach(item => {
+                    const subtotal = item.preco * item.qtd;
+                    total += subtotal;
+                    const div = document.createElement('div');
+                    div.className = 'item-linha';
+                    div.innerHTML = `
+                        <span class="item-nome">${item.nome}</span>
+                        <div class="item-qtd-controle">
+                            <button class="btn-qtd" onclick="removerItem(${item.id})" aria-label="Remover uma unidade">−</button>
+                            <span class="item-qtd-valor">${item.qtd}</span>
+                            <button class="btn-qtd" onclick="adicionarItem(${item.id})" aria-label="Adicionar uma unidade">+</button>
+                        </div>
+                        <span class="item-subtotal">${formatarMoeda(subtotal)}</span>
+                    `;
+                    container.appendChild(div);
+                });
+            }
+
+            document.getElementById('valorTotal').innerText = formatarMoeda(total);
+            salvarPedidoLocal();
+            criarIconesSeDisponivel();
+        }
+
+        function adicionarItem(idProduto) {
+            const produto = produtosPorId[idProduto];
+            if (!produto) return;
+
+            const existente = pedido.find(item => item.id === idProduto);
+            if (existente) {
+                existente.qtd += 1;
+            } else {
+                pedido.push({ id: produto.id, nome: produto.nome, preco: produto.preco, qtd: 1 });
+            }
+            atualizarResumo();
+        }
+
+        // Tira 1 unidade do item no carrinho; se a quantidade chegar a 0,
+        // remove o item da lista por completo.
+        function removerItem(idProduto) {
+            const existente = pedido.find(item => item.id === idProduto);
+            if (!existente) return;
+
+            existente.qtd -= 1;
+            if (existente.qtd <= 0) {
+                pedido = pedido.filter(item => item.id !== idProduto);
+            }
+            atualizarResumo();
+        }
+
+        function limparPedido() {
+            pedido = [];
+            atualizarResumo();
+        }
+
+        async function finalizarPedido() {
+            if (pedido.length === 0) {
+                mostrarMensagem('erro', 'Seu pedido está vazio! Adicione pelo menos um item.');
+                return;
+            }
+
+            esconderMensagem();
+            const btn = document.querySelector('.btn-finalizar');
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+
+            try {
+                // 1) garante que existe uma comanda aberta para o cliente
+                if (!comandaAtual) {
+                    try {
+                        comandaAtual = await apiFetch('/comandas/abrir', { method: 'POST', body: JSON.stringify({}) });
+                    } catch (erroComanda) {
+                        if (erroComanda.status === 400 && /reserva/i.test(erroComanda.message)) {
+                            mostrarMensagem('erro', `${erroComanda.message}. <a href="reservas.html">Fazer uma reserva agora</a>.`);
+                            return;
+                        }
+                        throw erroComanda;
+                    }
+                }
+
+                // 2) cria o pedido dentro da comanda
+                const novoPedido = await apiFetch('/pedidos/', { method: 'POST', body: JSON.stringify({}) });
+
+                // 3) adiciona cada item do carrinho ao pedido criado
+                for (const item of pedido) {
+                    await apiFetch(`/pedidos/${novoPedido.id}/itens`, {
+                        method: 'POST',
+                        body: JSON.stringify({ id_produto: item.id, quantidade: item.qtd }),
+                    });
+                }
+
+                mostrarMensagem('sucesso', `Pedido #${novoPedido.id} enviado para a cozinha com sucesso!`);
+                limparPedido();
+                await atualizarComandaInfo();
+                await carregarMeusPedidos();
+            } catch (erro) {
+                mostrarMensagem('erro', erro.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Finalizar Pedido';
+            }
+        }
+
+        function filtrarCategoria(categoria, btn) {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderizarPratos(categoria);
+        }
+
+        async function carregarMeusPedidos() {
+            const container = document.getElementById('listaMeusPedidos');
+            container.innerHTML = '<p style="font-size: 13px; color: #a0aec0;">Carregando...</p>';
+
+            try {
+                const pedidos = await apiFetch('/pedidos/listar');
+                if (pedidos.length === 0) {
+                    container.innerHTML = '<p style="font-size: 13px; color: #a0aec0;">Você ainda não fez nenhum pedido.</p>';
+                    return;
+                }
+
+                container.innerHTML = '';
+                pedidos.slice().reverse().forEach(p => {
+                    const status = STATUS_PEDIDO[p.status] || { texto: 'Desconhecido', cor: '#a0aec0' };
+                    const itensTexto = p.itens.map(item => {
+                        const produto = produtosPorId[item.id_produto];
+                        const nome = produto ? produto.nome : `Produto #${item.id_produto}`;
+                        return `${item.quantidade}x ${nome}`;
+                    }).join(', ') || 'Sem itens';
+
+                    const card = document.createElement('div');
+                    card.className = 'pedido-card';
+                    card.innerHTML = `
+                        <div class="pedido-card-topo">
+                            <strong>Pedido #${p.id}</strong>
+                            <span class="status-badge" style="background:${status.cor};">${status.texto}</span>
+                        </div>
+                        <div class="pedido-card-itens">${itensTexto}</div>
+                        <div class="pedido-card-total">${formatarMoeda(p.total)}</div>
+                    `;
+                    container.appendChild(card);
+                });
+            } catch (erro) {
+                container.innerHTML = `<p style="font-size: 13px; color:#f87171;">${erro.message}</p>`;
+            }
+        }
+
+        if (estaLogado()) {
+            atualizarNavAuth();
+            if (bloquearSeNaoForCliente('areaCliente')) {
+                iniciarPedidos();
+                atualizarResumo();
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Restaurante</title>
+    <link rel="stylesheet" href="auth.css">
+    <style>
+        /* Força o fundo escuro padrão em todo o corpo da página */
+        body {
+            background-color: #121214 !important;
+            color: #ffffff !important;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+            margin: 0 !important;
+            min-height: 100vh !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+
+        /* Centraliza o formulário e garante espaçamento */
+        main.container-formulario {
+            flex: 1 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 40px 20px !important;
+        }
+
+        /* Card de Login com Glassmorphism Escuro */
+        .formulario {
+            background: rgba(24, 24, 27, 0.85) !important;
+            backdrop-filter: blur(16px) !important;
+            -webkit-backdrop-filter: blur(16px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 20px !important;
+            padding: 40px !important;
+            width: 100% !important;
+            max-width: 420px !important;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6) !important;
+            box-sizing: border-box !important;
+            transition: all 0.3s ease !important;
+        }
+
+        .formulario:hover {
+            border-color: rgba(229, 9, 20, 0.4) !important;
+        }
+
+        /* Títulos */
+        .formulario h2 {
+            font-size: 1.8rem !important;
+            font-weight: 700 !important;
+            color: #ffffff !important;
+            margin: 0 0 8px 0 !important;
+            letter-spacing: -0.5px !important;
+            text-align: center !important;
+        }
+
+        .subtitulo {
+            color: #94a3b8 !important;
+            font-size: 0.9rem !important;
+            text-align: center !important;
+            margin: 0 দী 30px 0 !important;
+        }
+
+        /* Campos de Formulário */
+        .input-group {
+            margin-bottom: 20px !important;
+        }
+
+        .input-group label {
+            display: block !important;
+            font-size: 0.85rem !important;
+            font-weight: 500 !important;
+            color: #cbd5e1 !important;
+            margin-bottom: 8px !important;
+        }
+
+        .input-group input {
+            width: 100% !important;
+            background: rgba(255, 255, 255, 0.04) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 12px !important;
+            padding: 12px 14px !important;
+            color: #ffffff !important;
+            font-size: 0.95rem !important;
+            transition: all 0.3s ease !important;
+            box-sizing: border-box !important;
+        }
+
+        .input-group input:focus {
+            outline: none !important;
+            border-color: #e50914 !important;
+            background: rgba(255, 255, 255, 0.07) !important;
+            box-shadow: 0 0 0 4px rgba(229, 9, 20, 0.15) !important;
+        }
+
+        .input-group input::placeholder {
+            color: #64748b !important;
+        }
+
+        /* Esqueceu a senha */
+        .esqueci-wrapper {
+            text-align: right !important;
+            margin-top: 8px !important;
+        }
+
+        .esqueci-senha {
+            color: #f59e0b !important;
+            font-size: 0.85rem !important;
+            text-decoration: none !important;
+            transition: color 0.2s ease !important;
+        }
+
+        .esqueci-senha:hover {
+            color: #ffb732 !important;
+            text-decoration: underline !important;
+        }
+
+        /* Botão de Entrar */
+        #btnSubmit {
+            width: 100% !important;
+            background: #e50914 !important;
+            color: #ffffff !important;
+            border: none !important;
+            border-radius: 12px !important;
+            padding: 14px !important;
+            font-size: 1rem !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
+            transition: all 0.2s ease !important;
+            box-shadow: 0 4px 15px rgba(229, 9, 20, 0.4) !important;
+            margin-top: 10px !important;
+            box-sizing: border-box !important;
+        }
+
+        #btnSubmit:hover {
+            background: #ff1e27 !important;
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(229, 9, 20, 0.6) !important;
+        }
+
+        /* Rodapé do Card */
+        .link-cadastro {
+            text-align: center !important;
+            margin-top: 25px !important;
+            padding-top: 20px !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+            font-size: 0.85rem !important;
+            color: #94a3b8 !important;
+        }
+
+        .link-cadastro a {
+            color: #ffffff !important;
+            font-weight: 600 !important;
+            text-decoration: none !important;
+            transition: color 0.2s ease !important;
+        }
+
+        .link-cadastro a:hover {
+            color: #e50914 !important;
+            text-decoration: underline !important;
+        }
+
+        /* Mensagem de erro do formulário */
+        .form-error {
+            display: none;
+            background: rgba(229, 9, 20, 0.1) !important;
+            border: 1px solid rgba(229, 9, 20, 0.4) !important;
+            color: #ff8a8a !important;
+            font-size: 0.85rem !important;
+            padding: 10px 14px !important;
+            border-radius: 10px !important;
+            margin-bottom: 18px !important;
+        }
+    </style>
+</head>
+<body>
+
+<header class="header-nav">
+    <nav class="navbar">
+        <a href="index.html">
+            <img src="img/CHEN.png" alt="Logo">
+        </a>
+
+        <ul class="menu">
+            <li><a href="index.html">Início</a></li>
+            <li><a href="reservas.html">Reservas</a></li>
+            <li><a href="cardapio.html">Cardápio</a></li>
+            <li><a href="pedidos.html">Pedidos</a></li>
+        </ul>
+
+        <ul class="auth">
+            <li><a href="login.html" class="active">Login</a></li>
+            <li><a href="cadastro.html">Cadastro</a></li>
+        </ul>
+    </nav>
+</header>
+
+<main class="container-formulario">
+    <form class="formulario" id="formLogin">
+        <h2>Login</h2>
+        <p class="subtitulo">Acesse sua conta</p>
+
+        <p class="form-error" id="formError"></p>
+
+        <div class="input-group">
+            <label for="email">E-mail</label>
+            <input type="email" id="email" name="email" placeholder="seuemail@exemplo.com" required>
+        </div>
+
+        <div class="input-group">
+            <label for="senha">Senha</label>
+            <input type="password" id="senha" name="senha" placeholder="Digite sua senha" required>
+            <div class="esqueci-wrapper">
+                <a href="#" class="esqueci-senha">Esqueceu sua senha?</a>
+            </div>
+        </div>
+
+        <button type="submit" id="btnSubmit">Entrar</button>
+
+        <p class="link-cadastro">
+            Ainda não possui uma conta? <a href="cadastro.html">Cadastre-se</a>
+        </p>
+    </form>
+</main>
+
+<script src="api.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", atualizarNavAuth);
+
+    const formulario = document.getElementById("formLogin");
+    const erroEl = document.getElementById("formError");
+    const btnSubmit = document.getElementById("btnSubmit");
+
+    formulario.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+
+        const email = document.getElementById("email").value.trim();
+        const senha = document.getElementById("senha").value;
+
+        erroEl.style.display = "none";
+        btnSubmit.disabled = true;
+        btnSubmit.textContent = "Entrando...";
+
+        try {
+            const dados = await apiFetch("/auth/login", {
+                method: "POST",
+                body: JSON.stringify({ email, senha }),
+            });
+
+            salvarSessao(dados);
+
+            const parametros = new URLSearchParams(window.location.search);
+            const destino = parametros.get("redirect");
+            window.location.href = destino ? destino : "index.html";
+        } catch (erro) {
+            erroEl.textContent = erro.message;
+            erroEl.style.display = "block";
+            btnSubmit.disabled = false;
+            btnSubmit.textContent = "Entrar";
+        }
+    });
+</script>
+</body>
+</html>

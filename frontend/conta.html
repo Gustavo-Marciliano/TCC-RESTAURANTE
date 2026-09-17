@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minha Conta | Restaurante</title>
+    <link rel="stylesheet" href="pedidos.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="api.js"></script>
+    <style>
+        .conta-card {
+            background: #1c2430;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            padding: 28px;
+            max-width: 460px;
+        }
+        .conta-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #e50914, #8a2321);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 18px;
+        }
+        .conta-linha {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 13px;
+        }
+        .conta-linha:last-of-type {
+            border-bottom: none;
+        }
+        .conta-linha span:first-child {
+            color: #a0aec0;
+        }
+        .conta-linha span:last-child {
+            color: #ffffff;
+            font-weight: 600;
+            text-align: right;
+        }
+        .conta-aviso {
+            margin-top: 18px;
+            background: rgba(66, 153, 225, 0.1);
+            border: 1px solid rgba(66, 153, 225, 0.3);
+            color: #90cdf4;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+        .conta-aviso code {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+        .btn-sair-conta {
+            margin-top: 22px;
+            width: 100%;
+            background: transparent;
+            border: 1px solid rgba(229, 9, 20, 0.4);
+            color: #feb2b2;
+            padding: 12px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-sair-conta:hover {
+            background: rgba(229, 9, 20, 0.15);
+        }
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <a href="index.html" class="sidebar-item">
+            <i data-lucide="home"></i>
+            Início
+        </a>
+        <a href="cardapio.html" class="sidebar-item">
+            <i data-lucide="utensils-crossed"></i>
+            Cardápio
+        </a>
+        <a href="reservas.html" class="sidebar-item">
+            <i data-lucide="calendar"></i>
+            Reservas
+        </a>
+        <a href="pedidos.html" class="sidebar-item">
+            <i data-lucide="clipboard-list"></i>
+            Pedidos
+        </a>
+        <a href="conta.html" class="sidebar-item active">
+            <i data-lucide="user"></i>
+            Minha Conta
+        </a>
+        <a href="login.html" class="sidebar-item sidebar-bottom">
+            <i data-lucide="log-out"></i>
+            Sair
+        </a>
+    </aside>
+
+    <main class="main-content">
+        <div class="header-title">
+            <h1>Minha Conta</h1>
+            <p>Seus dados de acesso ao restaurante.</p>
+        </div>
+
+        <div id="contaConteudo">
+            <p style="color:#a0aec0; font-size:13px;">Carregando...</p>
+        </div>
+    </main>
+
+    <script>
+        exigirLogin();
+
+        function nomeTipo(tipo) {
+            if (tipo === 2) return 'Administrador';
+            if (tipo === 1) return 'Funcionário';
+            return 'Cliente';
+        }
+
+        async function carregarConta() {
+            const container = document.getElementById('contaConteudo');
+            try {
+                const dados = await apiFetch('/auth/me');
+                const inicial = dados.nome ? dados.nome.trim().charAt(0).toUpperCase() : '?';
+
+                let avisoHtml = '';
+                if (dados.tipo !== 0) {
+                    avisoHtml = `
+                        <div class="conta-aviso">
+                            Esta conta é de <strong>${nomeTipo(dados.tipo)}</strong>. As telas de
+                            <em>Pedidos</em> e <em>Reservas</em> deste site são feitas para clientes.
+                            Para tarefas de funcionário/administrador (cardápio, mesas, comandas etc.),
+                            use a documentação interativa da API em <code>/docs</code>.
+                        </div>`;
+                }
+
+                container.innerHTML = `
+                    <div class="conta-card">
+                        <div class="conta-avatar">${inicial}</div>
+                        <div class="conta-linha"><span>Nome</span><span>${dados.nome}</span></div>
+                        <div class="conta-linha"><span>E-mail</span><span>${dados.email}</span></div>
+                        <div class="conta-linha"><span>Tipo de conta</span><span>${nomeTipo(dados.tipo)}</span></div>
+                        <div class="conta-linha"><span>Status</span><span>${dados.ativo ? 'Ativa' : 'Inativa'}</span></div>
+                        ${avisoHtml}
+                        <button class="btn-sair-conta" onclick="logout()">
+                            <i data-lucide="log-out" style="width:16px; height:16px;"></i> Sair da conta
+                        </button>
+                    </div>
+                `;
+                criarIconesSeDisponivel();
+            } catch (erro) {
+                container.innerHTML = `<p style="color:#f87171; font-size:13px;">${erro.message}</p>`;
+            }
+        }
+
+        if (estaLogado()) {
+            carregarConta();
+        }
+    </script>
+</body>
+</html>
