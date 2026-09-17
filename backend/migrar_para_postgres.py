@@ -1,65 +1,169 @@
-# Script para copiar os dados do banco.db (SQLite local) para o Postgres.
-#
-# COMO RODAR (de dentro da pasta backend/, com o ambiente virtual ativo,
-# na sua máquina local — não precisa rodar no Render):
-#
-#   1) Copie este arquivo para dentro da pasta backend/ do seu projeto
-#      (precisa ficar junto de models.py e constants.py).
-#
-#   2) No painel do Postgres no Render, copie a "External Database URL"
-#      (aqui é a EXTERNAL, não a Internal — porque este script roda na sua
-#      máquina, fora da rede do Render).
-#
-#   3) Rode:
-#      python migrar_para_postgres.py "postgresql://usuario:senha@host/banco"
-#
-#      (ou defina a variável de ambiente DATABASE_URL_DESTINO com essa URL
-#      e rode só "python migrar_para_postgres.py")
-#
-# O script NÃO apaga nada que já exista no Postgres — ele pula qualquer
-# linha cujo ID já esteja lá. É seguro rodar mais de uma vez.
+"""
+Migra os dados do banco SQLite local (banco.db)
+para um banco PostgreSQL.
+
+IMPORTANTE:
+
+Este script deve ser executado no computador local.
+
+Ele NÃO precisa ser executado no Render.
+
+Exemplo:
+
+python migrar_para_postgres.py "postgresql://usuario:senha@host/banco"
+"""
 
 import sys
 import os
 
-from sqlalchemy import create_engine, insert
+from sqlalchemy import create_engine, insert, text
 from sqlalchemy.orm import sessionmaker
 
-# Garante que ele acha models.py mesmo se você rodar de outra pasta
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Garante que o Python encontre os arquivos do projeto
+sys.path.insert(
+    0,
+    os.path.dirname(os.path.abspath(__file__))
+)
 
-from models import Base  # usa a MESMA estrutura de tabelas do seu projeto
+from models import Base
 
 
 def main():
+
+    # ========================================================
+    # BANCO DE ORIGEM
+    # ========================================================
+
     origem_url = "sqlite:///banco.db"
 
+    # ========================================================
+    # BANCO DE DESTINO
+    # ========================================================
+
     destino_url = None
+
+    # Primeiro tenta pegar a URL passada no comando
     if len(sys.argv) > 1:
         destino_url = sys.argv[1]
+
+    # Se não passou no comando, tenta variável de ambiente
     else:
         destino_url = os.getenv("DATABASE_URL_DESTINO")
 
     if not destino_url:
-        print("ERRO: informe a URL do Postgres de destino.")
-        print('Uso: python migrar_para_postgres.py "postgresql://usuario:senha@host/banco"')
+
+        print()
+        print("ERRO: URL do PostgreSQL não foi informada.")
+        print()
+        print("Execute assim:")
+        print()
+        print(
+            'python migrar_para_postgres.py '
+            '"postgresql://usuario:senha@host/banco"'
+        )
+        print()
+
         sys.exit(1)
 
+    # Algumas URLs antigas usam postgres://
+    # SQLAlchemy prefere postgresql://
     if destino_url.startswith("postgres://"):
-        # SQLAlchemy exige o prefixo "postgresql://"
-        destino_url = destino_url.replace("postgres://", "postgresql://", 1)
 
-    print(f"Origem : {origem_url}")
-    print(f"Destino: {destino_url.split('@')[-1]}  (host oculto o usuário/senha no print)")
+        destino_url = destino_url.replace(
+            "postgres://",
+            "postgresql://",
+            1
+        )
 
-    origem_engine = create_engine(origem_url, connect_args={"check_same_thread": False})
-    destino_engine = create_engine(destino_url)
+    print()
+    print("=" * 60)
+    print("MIGRAÇÃO SQLite → PostgreSQL")
+    print("=" * 60)
 
-    # Garante que todas as tabelas existem no destino
-    Base.metadata.create_all(bind=destino_engine)
+    print()
+    print("Origem:")
+    print("  banco.db")
 
-    OrigemSession = sessionmaker(bind=origem_engine)
-    DestinoSession = sessionmaker(bind=destino_engine)
+    print()
+    print("Destino:")
+
+    # Não mostra usuário/senha no terminal
+    if "@" in destino_url:
+        print(
+            "  PostgreSQL:",
+            destino_url.split("@")[-1]
+        )
+    else:
+        print("  PostgreSQL")
+
+    print()
+
+    # ========================================================
+    # CRIA OS ENGINES
+    # ========================================================
+
+    origem_engine = create_engine(
+        origem_url,
+        connect_args={
+            "check_same_thread": False
+        }
+    )
+
+    destino_engine = create_engine(
+        destino_url,
+        pool_pre_ping=True
+    )
+
+    # ========================================================
+    # TESTA A CONEXÃO
+    # ========================================================
+
+    print("Testando conexão com PostgreSQL...")
+
+    try:
+
+        with destino_engine.connect() as conexao:
+
+            conexao.execute(
+                text("SELECT 1")
+            )
+
+        print("✓ PostgreSQL conectado com sucesso!")
+
+    except Exception as erro:
+
+        print()
+        print("ERRO AO CONECTAR AO POSTGRESQL:")
+        print()
+        print(erro)
+        print()
+
+        sys.exit(1)
+
+    # ========================================================
+    # CRIA AS TABELAS
+    # ========================================================
+
+    print()
+    print("Verificando tabelas...")
+
+    Base.metadata.create_all(
+        bind=destino_engine
+    )
+
+    print("✓ Tabelas verificadas/criadas.")
+
+    # ========================================================
+    # SESSÕES
+    # ========================================================
+
+    OrigemSession = sessionmaker(
+        bind=origem_engine
+    )
+
+    DestinoSession = sessionmaker(
+        bind=destino_engine
+    )
 
     origem_session = OrigemSession()
     destino_session = DestinoSession()
@@ -67,59 +171,193 @@ def main():
     total_geral = 0
 
     try:
-        # sorted_tables já respeita a ordem certa por causa das chaves
-        # estrangeiras (ex.: usuarios antes de clientes, clientes antes de
-        # reservas, etc.)
+
+        # ====================================================
+        # PERCORRE TODAS AS TABELAS
+        # ====================================================
+
         for tabela in Base.metadata.sorted_tables:
-            linhas = origem_session.execute(tabela.select()).mappings().all()
+
+            print()
+            print("-" * 60)
+            print(f"Tabela: {tabela.name}")
+
+            # Pega os registros do SQLite
+            linhas = origem_session.execute(
+                tabela.select()
+            ).mappings().all()
 
             if not linhas:
-                print(f"  {tabela.name}: vazio, pulando.")
+
+                print("Nenhum registro.")
                 continue
 
-            inseridas = 0
-            for linha in linhas:
-                dados = dict(linha)
-                pk_cols = [c.name for c in tabela.primary_key.columns]
+            print(
+                f"Registros encontrados no SQLite: {len(linhas)}"
+            )
 
-                # pula se já existir uma linha com essa mesma PK no destino
+            inseridas = 0
+            ignoradas = 0
+
+            # ================================================
+            # COPIA CADA REGISTRO
+            # ================================================
+
+            for linha in linhas:
+
+                dados = dict(linha)
+
+                # Pega a chave primária
+                pk_cols = [
+                    coluna.name
+                    for coluna in tabela.primary_key.columns
+                ]
+
                 if pk_cols:
-                    filtro = {pk: dados[pk] for pk in pk_cols if pk in dados}
-                    condicoes = [tabela.c[k] == v for k, v in filtro.items()]
-                    ja_existe = destino_session.query(tabela).filter(*condicoes).first()
+
+                    filtro = {
+                        pk: dados[pk]
+                        for pk in pk_cols
+                        if pk in dados
+                    }
+
+                    condicoes = [
+                        tabela.c[chave] == valor
+                        for chave, valor in filtro.items()
+                    ]
+
+                    # Verifica se já existe
+                    ja_existe = (
+                        destino_session
+                        .query(tabela)
+                        .filter(*condicoes)
+                        .first()
+                    )
+
                     if ja_existe:
+
+                        ignoradas += 1
+
                         continue
 
-                destino_session.execute(insert(tabela).values(**dados))
+                # Insere no PostgreSQL
+                destino_session.execute(
+                    insert(tabela).values(**dados)
+                )
+
                 inseridas += 1
 
+            # Salva a tabela
             destino_session.commit()
-            total_geral += inseridas
-            print(f"  {tabela.name}: {inseridas} linha(s) inserida(s) (de {len(linhas)} no total).")
 
-        # Ajusta as sequências do Postgres (senão o próximo INSERT sem ID
-        # explícito pode colidir com os IDs que acabaram de ser copiados)
-        if destino_url.startswith("postgresql"):
-            print("Ajustando sequências (autoincrement) do Postgres...")
-            for tabela in Base.metadata.sorted_tables:
-                pk_cols = [c.name for c in tabela.primary_key.columns]
-                if len(pk_cols) == 1:
-                    pk = pk_cols[0]
-                    destino_session.execute(
+            total_geral += inseridas
+
+            print(
+                f"✓ Inseridas: {inseridas}"
+            )
+
+            print(
+                f"↳ Já existentes: {ignoradas}"
+            )
+
+    except Exception as erro:
+
+        destino_session.rollback()
+
+        print()
+        print("=" * 60)
+        print("ERRO DURANTE A MIGRAÇÃO")
+        print("=" * 60)
+        print()
+        print(erro)
+        print()
+
+        raise
+
+    finally:
+
+        origem_session.close()
+        destino_session.close()
+
+    # ========================================================
+    # CORRIGE SEQUÊNCIAS DO POSTGRES
+    # ========================================================
+
+    print()
+    print("=" * 60)
+    print("AJUSTANDO IDs/AUTOINCREMENT")
+    print("=" * 60)
+
+    with destino_engine.begin() as conexao:
+
+        for tabela in Base.metadata.sorted_tables:
+
+            pk_cols = [
+                coluna.name
+                for coluna in tabela.primary_key.columns
+            ]
+
+            # Só trata tabelas com uma PK
+            if len(pk_cols) != 1:
+                continue
+
+            pk = pk_cols[0]
+
+            try:
+
+                conexao.execute(
+                    text(
                         f"""
                         SELECT setval(
-                            pg_get_serial_sequence('{tabela.name}', '{pk}'),
-                            COALESCE((SELECT MAX({pk}) FROM {tabela.name}), 1)
+                            pg_get_serial_sequence(
+                                '{tabela.name}',
+                                '{pk}'
+                            ),
+                            COALESCE(
+                                (
+                                    SELECT MAX({pk})
+                                    FROM {tabela.name}
+                                ),
+                                1
+                            )
                         )
                         """
                     )
-            destino_session.commit()
+                )
 
-        print(f"\nConcluído! {total_geral} linha(s) copiada(s) no total.")
+                print(
+                    f"✓ Sequência ajustada: {tabela.name}"
+                )
 
-    finally:
-        origem_session.close()
-        destino_session.close()
+            except Exception as erro:
+
+                # Algumas tabelas/IDs podem não possuir sequência
+                print(
+                    f"↳ Sequência não ajustada em "
+                    f"{tabela.name}: {erro}"
+                )
+
+    # ========================================================
+    # FINAL
+    # ========================================================
+
+    print()
+    print("=" * 60)
+    print("MIGRAÇÃO CONCLUÍDA")
+    print("=" * 60)
+
+    print()
+    print(
+        f"Total de registros inseridos: {total_geral}"
+    )
+
+    print()
+    print(
+        "Agora o PostgreSQL possui os dados que estavam "
+        "no banco.db."
+    )
+
+    print()
 
 
 if __name__ == "__main__":

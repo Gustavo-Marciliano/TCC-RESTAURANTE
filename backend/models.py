@@ -2,34 +2,64 @@ import os
 from datetime import datetime
 
 from dotenv import load_dotenv
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, Boolean, create_engine
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Boolean,
+    create_engine
+)
 from sqlalchemy.orm import declarative_base, relationship
 
-from constants import ATIVO, CLIENTE, COMANDA_LIVRE, MESA_DISPONIVEL, PEDIDO_PENDENTE, PRATO, RESERVA_ATIVA
+from constants import (
+    ATIVO,
+    CLIENTE,
+    COMANDA_LIVRE,
+    MESA_DISPONIVEL,
+    PEDIDO_PENDENTE,
+    PRATO,
+    RESERVA_ATIVA
+)
 
 load_dotenv()
 
-# Criando a conexão com o banco de dados.
-# - Localmente, sem nada configurado, usa o arquivo SQLite "banco.db".
-# - Em produção, defina a variável de ambiente DATABASE_URL (ex.: a URL de um
-#   banco Postgres gratuito) e ela será usada automaticamente no lugar do
-#   SQLite. "check_same_thread" só se aplica ao SQLite.
+# ============================================================
+# CONEXÃO COM O BANCO DE DADOS
+# ============================================================
+
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+# Se DATABASE_URL existir:
+#     usa PostgreSQL
+#
+# Se não existir:
+#     usa SQLite local (banco.db)
 if not DATABASE_URL:
     DATABASE_URL = "sqlite:///banco.db"
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+# check_same_thread é necessário somente para SQLite
+connect_args = {}
 
-db = create_engine(DATABASE_URL, connect_args=connect_args)
+if DATABASE_URL.startswith("sqlite"):
+    connect_args = {
+        "check_same_thread": False
+    }
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-db = create_engine(DATABASE_URL, connect_args=connect_args)
+# Cria a conexão
+db = create_engine(
+    DATABASE_URL,
+    connect_args=connect_args,
+    pool_pre_ping=True
+)
 
-# Criando a base do banco de dados
+# ============================================================
+# BASE DO SQLALCHEMY
+# ============================================================
+
 Base = declarative_base()
-
-
 class Usuario(Base):
     __tablename__ = "usuarios"
 
