@@ -19,12 +19,6 @@
    ----------------------------------------------------------------- */
 
    @media (max-width: 768px) {
-    header {
-        position: relative;
-        width: 100%;
-    }
-}
-   @media (max-width: 768px) {
     .navbar {
         flex-direction: column;
         gap: 12px;
