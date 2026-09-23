@@ -1,0 +1,273 @@
+/* =================================================================
+   mobile.css — Adaptação responsiva / mobile do sistema
+   -----------------------------------------------------------------
+   Este arquivo é carregado por TODAS as páginas, por último, depois
+   dos CSS originais (reset.css, auth.css, anuncios.css, pedidos.css,
+   reservas.css) e de qualquer <style> interno da própria página.
+   Ele não modifica nada do layout de desktop: todas as regras estão
+   dentro de @media (max-width...), então só entram em ação em telas
+   pequenas. Os arquivos .css originais não foram alterados.
+
+   Cada seção abaixo indica em quais páginas ela atua.
+   ================================================================= */
+
+
+/* -----------------------------------------------------------------
+   1) Cabeçalho / menu superior
+   Páginas: index.html (anuncios.css), login.html e cadastro.html
+   (auth.css) — todas usam header > nav.navbar > ul.menu / ul.auth
+   ----------------------------------------------------------------- */
+@media (max-width: 768px) {
+    .navbar {
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 16px;
+    }
+
+    .menu,
+    .auth {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 10px 16px;
+    }
+
+    .menu a,
+    .auth a {
+        font-size: 13px;
+    }
+
+    /* header é fixo (position:fixed) nessas 3 páginas: como ele passa
+       a ter mais de uma linha em telas pequenas, o conteúdo abaixo
+       precisa de mais espaço para não ficar escondido atrás dele */
+    .hero-slider-bg {
+        margin-top: 110px;
+        min-height: calc(100vh - 110px);
+    }
+
+    .container-formulario {
+        padding-top: 110px;
+    }
+}
+
+
+/* -----------------------------------------------------------------
+   2) Página inicial — hero (index.html / anuncios.css)
+   ----------------------------------------------------------------- */
+@media (max-width: 900px) {
+    .hero-content-wrapper {
+        flex-direction: column;
+        text-align: center;
+        padding: 30px 20px;
+        gap: 34px;
+    }
+
+    .hero-text-side h1 {
+        font-size: 34px;
+    }
+
+    .hero-buttons {
+        justify-content: center;
+    }
+
+    /* O mosaico original (.main-img + .sub-img-1 + .sub-img-2) usa
+       position:absolute com alturas fixas em px (380px/220px/200px),
+       pensado para telas largas. Em telas pequenas isso vazava para
+       fora do card e sobrepunha o conteúdo abaixo. A solução mais
+       segura é simplificar: no mobile, mostrar só a foto principal
+       ocupando 100% do card, e esconder as duas fotos menores. */
+    .hero-visual-side {
+        width: 100%;
+        max-width: 420px;
+        height: 260px;
+        margin: 0 auto;
+    }
+
+    .hero-visual-side .image-card {
+        width: 100% !important;
+        height: 100% !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: auto !important;
+        bottom: auto !important;
+    }
+
+    .hero-visual-side .sub-img-1,
+    .hero-visual-side .sub-img-2 {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .hero-text-side h1 {
+        font-size: 26px;
+    }
+
+    .hero-text-side p {
+        font-size: 15px;
+    }
+
+    .hero-buttons {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .hero-buttons a {
+        width: 100%;
+        text-align: center;
+    }
+
+    .hero-visual-side {
+        height: 210px;
+    }
+}
+
+/* Rodapé (index.html / bottom.css) */
+@media (max-width: 768px) {
+    .footer {
+        flex-direction: column;
+        gap: 22px;
+        padding: 30px 24px;
+    }
+
+    .footer-col {
+        width: 100%;
+    }
+}
+
+
+/* -----------------------------------------------------------------
+   3) Telas internas (cardapio, pedidos, reservas, conta)
+   Todas usam <aside class="sidebar"> + <main class="main-content">.
+   No mobile, o menu lateral vira uma barra fixa na parte inferior
+   da tela, como em um app nativo.
+   ----------------------------------------------------------------- */
+@media (max-width: 768px) {
+    body {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        position: fixed !important;
+        top: auto !important;
+        bottom: 0 !important;
+        left: 0;
+        right: 0;
+        width: 100% !important;
+        height: auto !important;
+        flex-direction: row !important;
+        justify-content: space-around;
+        align-items: center;
+        padding: 8px 4px !important;
+        gap: 4px !important;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.5);
+        z-index: 100;
+    }
+
+    .sidebar-item {
+        width: auto !important;
+        min-width: 54px;
+        padding: 6px 2px !important;
+        font-size: 9.5px;
+        gap: 3px !important;
+    }
+
+    .sidebar-item i,
+    .sidebar-item svg {
+        width: 20px !important;
+        height: 20px !important;
+    }
+
+    .sidebar-bottom {
+        margin-top: 0 !important;
+    }
+
+    /* main-content: remove o espaço reservado para o menu lateral e
+       adiciona espaço embaixo para o conteúdo não ficar atrás da
+       nova barra inferior. !important garante prioridade sobre o
+       <style> interno de cardapio.html/conta.html, que também usa
+       !important nas mesmas propriedades. */
+    .main-content {
+        margin-left: 0 !important;
+        max-width: 100% !important;
+        padding: 24px 16px 90px 16px !important;
+    }
+
+    .header-title,
+    .page-header {
+        text-align: left;
+    }
+
+    .categorias {
+        flex-wrap: wrap;
+        gap: 10px !important;
+    }
+
+    /* Bug encontrado durante o teste: .banner-mensagem (pedidos.css e
+       reservas.css) usa display:flex sem flex-wrap. Com textos curtos
+       (ícone + mensagem) isso nunca dava problema, mas o aviso de
+       "conta não é de cliente" (gerado em api.js) é bem mais longo e
+       estourava a tela em vez de quebrar linha. Isso já acontecia no
+       arquivo original — só não aparecia porque o layout de desktop
+       é largo o bastante para caber numa linha só. */
+    .banner-mensagem {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 420px) {
+    .sidebar-item {
+        font-size: 8.5px;
+        min-width: 46px;
+    }
+}
+
+
+/* -----------------------------------------------------------------
+   4) Pedidos (pedidos.html / pedidos.css)
+   Lista de pratos + resumo do pedido, lado a lado no desktop
+   ----------------------------------------------------------------- */
+@media (max-width: 900px) {
+    .pedidos-layout {
+        flex-direction: column;
+    }
+
+    .resumo-card {
+        width: 100%;
+    }
+}
+
+
+/* -----------------------------------------------------------------
+   5) Reservas (reservas.html / reservas.css)
+   ----------------------------------------------------------------- */
+@media (max-width: 768px) {
+    .calendar-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .calendar-selects {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .calendar-selects select {
+        min-width: 0;
+        flex: 1;
+    }
+}
+
+@media (max-width: 420px) {
+    .tables-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 360px) {
+    .reserva-card,
+    .pedido-card-topo {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 6px;
+    }
+}
