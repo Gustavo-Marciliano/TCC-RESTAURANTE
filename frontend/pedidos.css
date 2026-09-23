@@ -469,3 +469,12 @@ body {
     padding: 1px 6px;
     border-radius: 4px;
 }
+
+a {
+    color: #ffffff;
+    text-decoration: none;
+}
+
+a:hover{
+    text-decoration: underline;
+}

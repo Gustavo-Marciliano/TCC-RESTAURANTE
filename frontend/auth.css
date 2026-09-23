@@ -237,3 +237,17 @@ img {
         padding: 15px;
     }
 }
+a {
+    color: #ffffff;
+    text-decoration: none;
+}
+
+a:hover{
+    text-decoration: underline;
+}
+
+.centro {
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+}
