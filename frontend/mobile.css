@@ -183,10 +183,20 @@
 
     /* main-content: remove o espaço reservado para o menu lateral e
        adiciona espaço embaixo para o conteúdo não ficar atrás da
-       nova barra inferior. !important garante prioridade sobre o
-       <style> interno de cardapio.html/conta.html, que também usa
-       !important nas mesmas propriedades. */
-    .main-content {
+       nova barra inferior.
+       O seletor é "main.main-content" (não só ".main-content") de
+       propósito: o <style> interno de cardapio.html define a regra
+       "main.main-content { padding: 40px 20px !important; ... }",
+       que tem a MESMA especificidade de ".main-content" só que com a
+       tag incluída — ou seja, mais específica. Mesmo com !important
+       dos dois lados, especificidade maior sempre vence, então a
+       regra antiga daqui (".main-content") nunca conseguia sobrepor
+       a de cardapio.html, e o cardápio ficava sem os 90px de respiro
+       embaixo, podendo esconder os últimos itens atrás da barra
+       inferior fixa. Usando "main.main-content" aqui igualamos a
+       especificidade; como este arquivo é carregado DEPOIS do
+       <style> interno na página, a regra daqui passa a vencer. */
+    main.main-content {
         margin-left: 0 !important;
         max-width: 100% !important;
         padding: 24px 16px 90px 16px !important;
