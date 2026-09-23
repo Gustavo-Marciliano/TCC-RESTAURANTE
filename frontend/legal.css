@@ -1,0 +1,127 @@
+/* =================================================================
+   legal.css — Estilo das páginas Termos de Uso e Política de Privacidade
+   Usa a mesma paleta do restante do site (fundo #09090b, vermelho
+   #670101/#990000, dourado #fbbf24) para manter a identidade visual.
+   ================================================================= */
+
+.legal-page {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 130px 24px 60px 24px;
+}
+
+.legal-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 40px;
+    color: #e4e4e7;
+    line-height: 1.7;
+}
+
+.legal-atualizado {
+    color: #a0aec0;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.legal-dev {
+    color: #a0aec0;
+    font-size: 13px;
+    margin-bottom: 28px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.legal-card h1 {
+    font-family: 'Georgia', serif;
+    font-size: 34px;
+    color: #ffffff;
+    margin-bottom: 18px;
+}
+
+.legal-card h2 {
+    font-family: 'Georgia', serif;
+    font-size: 20px;
+    color: #fbbf24;
+    margin-top: 36px;
+    margin-bottom: 12px;
+}
+
+.legal-card p {
+    margin-bottom: 14px;
+}
+
+.legal-card ul {
+    margin: 0 0 14px 20px;
+    padding: 0;
+}
+
+.legal-card li {
+    margin-bottom: 8px;
+}
+
+.legal-card a {
+    color: #fbbf24;
+    text-decoration: underline;
+}
+
+.legal-card code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.legal-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 14px;
+}
+
+.legal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    min-width: 560px;
+}
+
+.legal-table th,
+.legal-table td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.legal-table th {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+/* Linha simples de links "Termos de Uso · Política de Privacidade" para
+   páginas sem footer (login, cadastro, cardápio, pedidos, reservas, conta) */
+.legal-links-inline {
+    text-align: center;
+    font-size: 12px;
+    color: #71717a;
+    margin: 24px 0 8px 0;
+}
+
+.legal-links-inline a {
+    color: #a0aec0;
+    text-decoration: underline;
+}
+
+/* Mobile: menos respiro no topo/padding do card em telas pequenas */
+@media (max-width: 768px) {
+    .legal-page {
+        padding: 110px 16px 40px 16px;
+    }
+
+    .legal-card {
+        padding: 24px 18px;
+    }
+
+    .legal-card h1 {
+        font-size: 26px;
+    }
+}
