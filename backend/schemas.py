@@ -58,7 +58,20 @@ class LoginSchema(BaseModel):
     class Config:
         from_attributes = True
 
+class SolicitarResetSchema(BaseModel):
+    email: str
 
+    class Config:
+        from_attributes = True
+
+
+class RedefinirSenhaSchema(BaseModel):
+    email: str
+    codigo: str
+    nova_senha: str
+
+    class Config:
+        from_attributes = True
 # ---------------------------------------------------------------------------
 # Mesas / Reservas
 # ---------------------------------------------------------------------------

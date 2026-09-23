@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import secrets
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,7 +11,15 @@ from constants import ADMIN, CLIENTE, FUNCIONARIO
 from dependencies import pegar_sessao, verificar_admin, verificar_staff, verificar_token
 from main import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY, bcrypt_context
 from models import Clientes, Usuario
-from schemas import ClienteDetalheSchema, LoginSchema, UsuarioResponseSchema, UsuarioSchema, UsuarioStaffSchema
+from schemas import (
+    ClienteDetalheSchema,
+    LoginSchema,
+    UsuarioResponseSchema,
+    UsuarioSchema,
+    UsuarioStaffSchema,
+    SolicitarResetSchema,
+    RedefinirSenhaSchema,
+)
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -184,7 +193,104 @@ async def login_form(dados_formulario: OAuth2PasswordRequestForm = Depends(), se
         "token_type": "Bearer",
     }
 
+@auth_router.post("/solicitar-reset")
+async def solicitar_reset(
+    dados: SolicitarResetSchema,
+    session: Session = Depends(pegar_sessao)
+):
+    usuario = session.query(Usuario).filter(
+        Usuario.email == dados.email
+    ).first()
 
+    if not usuario:
+        raise HTTPException(
+            status_code=404,
+            detail="Usuário não encontrado"
+        )
+
+    # Gera um código aleatório de 6 números
+    codigo = f"{secrets.randbelow(1000000):06d}"
+
+    # O código ficará válido por 10 minutos
+    expiracao = datetime.now() + timedelta(minutes=10)
+
+    usuario.codigo_reset = codigo
+    usuario.codigo_reset_expira = expiracao
+
+    session.commit()
+
+    # Temporariamente, mostramos o código no terminal
+    print("=" * 50)
+    print("CÓDIGO DE RECUPERAÇÃO DE SENHA")
+    print(f"Usuário: {usuario.email}")
+    print(f"Código: {codigo}")
+    print("Válido por 10 minutos")
+    print("=" * 50)
+
+    return {
+        "mensagem": "Código de recuperação gerado com sucesso"
+    }
+    
+@auth_router.post("/redefinir-senha")
+async def redefinir_senha(
+    dados: RedefinirSenhaSchema,
+    session: Session = Depends(pegar_sessao)
+):
+    usuario = session.query(Usuario).filter(
+        Usuario.email == dados.email
+    ).first()
+
+    if not usuario:
+        raise HTTPException(
+            status_code=404,
+            detail="Usuário não encontrado"
+        )
+
+    # Verifica se existe código
+    if not usuario.codigo_reset:
+        raise HTTPException(
+            status_code=400,
+            detail="Nenhum código de recuperação foi solicitado"
+        )
+
+    # Verifica se o código expirou
+    if not usuario.codigo_reset_expira:
+        raise HTTPException(
+            status_code=400,
+            detail="Código de recuperação inválido"
+        )
+
+    if datetime.now() > usuario.codigo_reset_expira:
+        usuario.codigo_reset = None
+        usuario.codigo_reset_expira = None
+
+        session.commit()
+
+        raise HTTPException(
+            status_code=400,
+            detail="Código de recuperação expirado"
+        )
+
+    # Verifica se o código digitado é o mesmo que foi gerado
+    if usuario.codigo_reset != dados.codigo:
+        raise HTTPException(
+            status_code=400,
+            detail="Código de recuperação incorreto"
+        )
+
+    # Criptografa a nova senha
+    usuario.senha = bcrypt_context.hash(dados.nova_senha)
+
+    # Invalida o código depois de usado
+    usuario.codigo_reset = None
+    usuario.codigo_reset_expira = None
+
+    session.commit()
+
+    return {
+        "mensagem": "Senha redefinida com sucesso"
+    }
+    
 @auth_router.get("/refresh")
 async def use_refresh_token(usuario: Usuario = Depends(verificar_token)):
     access_token = criar_token(usuario.id)

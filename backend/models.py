@@ -60,6 +60,7 @@ db = create_engine(
 # ============================================================
 
 Base = declarative_base()
+
 class Usuario(Base):
     __tablename__ = "usuarios"
 
@@ -69,18 +70,30 @@ class Usuario(Base):
     senha = Column(String(200), nullable=False)
     ativo = Column(Integer, default=ATIVO, nullable=False)
     tipo = Column(Integer, default=CLIENTE, nullable=False)
+    codigo_reset = Column(String(6), nullable=True)
+    codigo_reset_expira = Column(DateTime, nullable=True)
 
-    # Um usuário só ganha um registro em "clientes" quando faz a primeira reserva
-    cliente = relationship("Clientes", back_populates="usuario", uselist=False, cascade="all, delete-orphan")
+    cliente = relationship(
+        "Clientes",
+        back_populates="usuario",
+        uselist=False,
+        cascade="all, delete-orphan"
+    )
 
-    def __init__(self, nome, email, senha, ativo=ATIVO, tipo=CLIENTE):
+    def __init__(
+        self,
+        nome,
+        email,
+        senha,
+        ativo=ATIVO,
+        tipo=CLIENTE
+    ):
         self.nome = nome
         self.email = email
         self.senha = senha
         self.ativo = ativo
         self.tipo = tipo
-
-
+        
 class Mesas(Base):
     __tablename__ = "mesas"
 
