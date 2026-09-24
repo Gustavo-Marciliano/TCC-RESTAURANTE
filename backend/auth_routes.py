@@ -11,6 +11,9 @@ from constants import ADMIN, CLIENTE, FUNCIONARIO
 from dependencies import pegar_sessao, verificar_admin, verificar_staff, verificar_token
 from main import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY, bcrypt_context
 from models import Clientes, Usuario
+
+from email_service import enviar_codigo_recuperacao
+
 from schemas import (
     ClienteDetalheSchema,
     LoginSchema,
@@ -198,37 +201,52 @@ async def solicitar_reset(
     dados: SolicitarResetSchema,
     session: Session = Depends(pegar_sessao)
 ):
+    print(f"[solicitar-reset] Requisição recebida para o e-mail: {dados.email}")
+
     usuario = session.query(Usuario).filter(
         Usuario.email == dados.email
     ).first()
 
     if not usuario:
+        print(f"[solicitar-reset] Nenhum usuário encontrado com o e-mail {dados.email}")
         raise HTTPException(
             status_code=404,
             detail="Usuário não encontrado"
         )
 
+    print(f"[solicitar-reset] Usuário encontrado: {usuario.nome} (id={usuario.id})")
+
     # Gera um código aleatório de 6 números
     codigo = f"{secrets.randbelow(1000000):06d}"
 
-    # O código ficará válido por 10 minutos
+    # Código válido por 10 minutos
     expiracao = datetime.now() + timedelta(minutes=10)
 
+    # Envia o código por e-mail
+    try:
+        enviar_codigo_recuperacao(
+            destinatario=usuario.email,
+            codigo=codigo,
+            nome=usuario.nome
+        )
+
+    except Exception as e:
+        print(f"[solicitar-reset] Falha ao enviar e-mail: {type(e).__name__}: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail="Não foi possível enviar o e-mail de recuperação. Verifique a configuração do e-mail do servidor."
+        )
+
+    # Só salva o código depois que o e-mail foi enviado
     usuario.codigo_reset = codigo
     usuario.codigo_reset_expira = expiracao
 
     session.commit()
 
-    # Temporariamente, mostramos o código no terminal
-    print("=" * 50)
-    print("CÓDIGO DE RECUPERAÇÃO DE SENHA")
-    print(f"Usuário: {usuario.email}")
-    print(f"Código: {codigo}")
-    print("Válido por 10 minutos")
-    print("=" * 50)
+    print(f"[solicitar-reset] Código salvo e e-mail enviado para {usuario.email}")
 
     return {
-        "mensagem": "Código de recuperação gerado com sucesso"
+        "mensagem": "Código de recuperação enviado para o seu e-mail"
     }
     
 @auth_router.post("/redefinir-senha")
@@ -236,6 +254,8 @@ async def redefinir_senha(
     dados: RedefinirSenhaSchema,
     session: Session = Depends(pegar_sessao)
 ):
+    print(f"[redefinir-senha] Requisição recebida para o e-mail: {dados.email}")
+
     usuario = session.query(Usuario).filter(
         Usuario.email == dados.email
     ).first()
@@ -252,7 +272,14 @@ async def redefinir_senha(
             status_code=400,
             detail="Nenhum código de recuperação foi solicitado"
         )
-
+        
+    # Impede redefinir para a mesma senha que já está em uso
+    if bcrypt_context.verify(dados.nova_senha, usuario.senha):
+        raise HTTPException(
+            status_code=400,
+            detail="A nova senha deve ser diferente da senha atual"
+        )
+        
     # Verifica se o código expirou
     if not usuario.codigo_reset_expira:
         raise HTTPException(

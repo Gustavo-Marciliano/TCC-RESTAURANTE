@@ -18,7 +18,7 @@
    (auth.css) — todas usam header > nav.navbar > ul.menu / ul.auth
    ----------------------------------------------------------------- */
 
-   @media (max-width: 768px) {
+   @media (max-width: 668px) {
     .navbar {
         flex-direction: column;
         gap: 12px;
@@ -42,7 +42,6 @@
        precisa de mais espaço para não ficar escondido atrás dele */
     .hero-slider-bg {
         margin-top: 110px;
-        min-height: calc(100vh - 110px);
     }
 
     .container-formulario {
