@@ -43,10 +43,12 @@ TOTAL_COMANDAS = 20
 # ---------------------------------------------------------------------------
 # Tipo de produto (cardápio)
 # ---------------------------------------------------------------------------
-ENTRADA = 0
-PRATO = 1
-BEBIDA = 2
-SOBREMESA = 3
+# ATENÇÃO: estes números são os que estão gravados no banco (coluna produtos.tipo)
+# e os que o frontend usa (api.js). Não mude sem converter os produtos existentes.
+PRATO = 0
+BEBIDA = 1
+SOBREMESA = 2
+ENTRADA = 3
 
 
 # ---------------------------------------------------------------------------

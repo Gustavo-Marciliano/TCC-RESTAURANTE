@@ -97,13 +97,11 @@ mudanças abaixo são só de dados/lógica, a interface continua a mesma:
 - **Frontend:** `login.html`, `cadastro.html`, `cardapio.html`,
   `pedidos.html` e `reservas.html` passaram a usar dados reais da API em
   vez dos dados fixos que existiam antes.
-- **Cardápio:** o backend só tem 4 tipos de produto (`PRATO`, `BEBIDA`,
-  `SOBREMESA`, `ENTRADA`), então mapeei 1 tipo pra cada uma das 4 abas
-  que já existiam: `ENTRADA → Entradas`, `PRATO → Pratos Principais`,
-  `BEBIDA → Bebidas`, `SOBREMESA → Sobremesas`. A aba **"Destaques &
-  Ofertas" foi removida**, porque o backend não tem conceito de
-  desconto/promoção (não existe campo de preço antigo nem de "produto em
-  destaque") — não fazia sentido inventar esse dado.
+- **Cardápio:** o backend tem 4 tipos de produto, gravados no banco como
+  `PRATO = 0`, `BEBIDA = 1`, `SOBREMESA = 2` e `ENTRADA = 3` (ver
+  `backend/constants.py`). O frontend traduz cada número para uma das 4 abas
+  em `TIPO_PARA_CATEGORIA` (`frontend/api.js`) — se um dia mudar a numeração,
+  converta os produtos já cadastrados e altere os dois lugares juntos.
 - **Fotos do cardápio:** o backend não guarda foto por produto (só nome,
   descrição, preço, tipo e disponibilidade), então uso uma imagem genérica
   por categoria em vez de uma foto por prato. Se um dia vocês adicionarem

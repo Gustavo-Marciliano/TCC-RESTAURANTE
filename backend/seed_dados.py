@@ -8,10 +8,10 @@
 #   python seed_dados.py
 #
 # Mapeamento de categoria usado no frontend (ver constants.py):
-#   tipo 0 (ENTRADA) -> aba "Entradas"      no cardápio/pedidos
-#   tipo 1 (PRATO)      -> aba "Pratos Principais"
-#   tipo 2 (BEBIDA)     -> aba "Bebidas"
-#   tipo 3 (SOBREMESA)  -> aba "Sobremesas"
+#   tipo 3 (ENTRADA)   -> aba "Entradas"      no cardápio/pedidos
+#   tipo 0 (PRATO)     -> aba "Pratos Principais"
+#   tipo 1 (BEBIDA)    -> aba "Bebidas"
+#   tipo 2 (SOBREMESA) -> aba "Sobremesas"
 
 from sqlalchemy.orm import sessionmaker
 

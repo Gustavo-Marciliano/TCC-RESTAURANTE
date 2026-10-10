@@ -13,7 +13,11 @@
 
 // Espelha backend/constants.py
 const NOME_TIPO_USUARIO = { 0: "Cliente", 1: "Funcionário", 2: "Administrador" };
-const NOME_TIPO_PRODUTO = { 0: "Entradas", 1: "Pratos principais", 2: "Bebidas", 3: "Sobremesas" };
+// A numeração dos tipos vem do api.js (CATEGORIA_PARA_TIPO), que reflete o banco.
+const ROTULO_CATEGORIA = { entradas: "Entradas", principais: "Pratos principais", bebidas: "Bebidas", sobremesas: "Sobremesas" };
+const CATEGORIAS = ["entradas", "principais", "bebidas", "sobremesas"].map((c) => [String(CATEGORIA_PARA_TIPO[c]), ROTULO_CATEGORIA[c]]); // [[tipo, nome]] na ordem do cardápio
+const NOME_TIPO_PRODUTO = Object.fromEntries(CATEGORIAS);
+const ORDEM_TIPO = Object.fromEntries(CATEGORIAS.map(([t], i) => [t, i]));
 const ETQ_PEDIDO = {
     0: { t: "Novo", c: "aviso" },
     1: { t: "Em preparo", c: "info" },
@@ -372,7 +376,7 @@ async function abrirModalPedido({ pedido = null, numero = null } = {}) {
                 .map((c) => `<option value="${c.numero}" ${c.numero === numero ? "selected" : ""}>Comanda ${c.numero} — ${esc(cliente(c.id_cliente).nome)}</option>`)
                 .join("")}</select></div>`;
 
-    const cats = Object.entries(NOME_TIPO_PRODUTO)
+    const cats = CATEGORIAS
         .map(([k, n]) => `<button class="pilula" data-acao="menu-cat" data-valor="${k}">${n}</button>`)
         .join("");
 
@@ -641,9 +645,9 @@ async function viewCardapio() {
     const termo = busca.trim().toLowerCase();
     const lista = S.produtos
         .filter((p) => (cat === "todos" || String(p.tipo) === cat) && (!termo || p.nome.toLowerCase().includes(termo)))
-        .sort((a, b) => a.tipo - b.tipo || a.nome.localeCompare(b.nome));
+        .sort((a, b) => ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo] || a.nome.localeCompare(b.nome));
 
-    const pilulas = [["todos", "Todos"], ...Object.entries(NOME_TIPO_PRODUTO)]
+    const pilulas = [["todos", "Todos"], ...CATEGORIAS]
         .map(([k, n]) => `<button class="pilula ${String(k) === cat ? "ativo" : ""}" data-acao="filtro-cardapio" data-valor="${k}">${n}</button>`)
         .join("");
 
@@ -684,7 +688,7 @@ function modalProduto(id) {
             <div class="campo"><label for="pDesc">Descrição</label><textarea id="pDesc" maxlength="255">${esc(p ? p.descricao || "" : "")}</textarea></div>
             <div class="campos-2">
                 <div class="campo"><label for="pPreco">Preço (R$)</label><input id="pPreco" required inputmode="decimal" placeholder="0,00" value="${p ? String(p.preco).replace(".", ",") : ""}"></div>
-                <div class="campo"><label for="pTipo">Categoria</label><select id="pTipo">${Object.entries(NOME_TIPO_PRODUTO)
+                <div class="campo"><label for="pTipo">Categoria</label><select id="pTipo">${CATEGORIAS
                     .map(([k, n]) => `<option value="${k}" ${p && p.tipo == k ? "selected" : ""}>${n}</option>`)
                     .join("")}</select></div>
             </div>

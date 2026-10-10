@@ -202,12 +202,13 @@ async function apiFetch(caminho, opcoes = {}, _tentandoDeNovo = false) {
 // ---------------------------------------------------------------------------
 // Categorias do cardápio <-> tipos de produto do backend
 // -----------------------------------------------------------------------
-// O backend guarda 4 tipos de produto (ver constants.py):
-//   ENTRADA(0) -> "Entradas" | PRATO(1) -> "Pratos Principais"
-//   BEBIDA(2)  -> "Bebidas"  | SOBREMESA(3) -> "Sobremesas"
+// O backend guarda 4 tipos de produto (ver constants.py) e o banco de dados
+// usa ESTES números — não troque sem converter os produtos já cadastrados:
+//   PRATO(0) -> "Pratos Principais" | BEBIDA(1) -> "Bebidas"
+//   SOBREMESA(2) -> "Sobremesas"    | ENTRADA(3) -> "Entradas"
 // ---------------------------------------------------------------------------
-const TIPO_PARA_CATEGORIA = { 0: "entradas", 1: "principais", 2: "bebidas", 3: "sobremesas" };
-const CATEGORIA_PARA_TIPO = { entradas: 0, principais: 1, bebidas: 2, sobremesas: 3 };
+const TIPO_PARA_CATEGORIA = { 3: "entradas", 0: "principais", 1: "bebidas", 2: "sobremesas" };
+const CATEGORIA_PARA_TIPO = { entradas: 3, principais: 0, bebidas: 1, sobremesas: 2 };
 
 const NOME_CATEGORIA = {
     entradas: "Entradas",
