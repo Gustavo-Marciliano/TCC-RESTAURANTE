@@ -255,6 +255,13 @@
                 body: JSON.stringify({ email, senha }),
             });
 
+            if (!dados || !dados.access_token) {
+                throw new Error(
+                    "O servidor respondeu de forma inesperada (" + API_BASE_URL + "). " +
+                    "Tente de novo em instantes; se continuar, avise a equipe."
+                );
+            }
+
             salvarSessao(dados);
 
             const parametros = new URLSearchParams(window.location.search);

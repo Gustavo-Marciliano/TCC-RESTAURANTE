@@ -35,7 +35,10 @@ DEPLOY.md
 4. **Manual Deploy > Clear build cache & deploy.**
 
 Se o seu front estava publicado em outro lugar (Static Site, Netlify, GitHub
-Pages), ele pode ser desativado: o endereço do Render passa a servir tudo.
+Pages), ele pode ser desativado: o endereço do Render passa a servir tudo. Se
+preferir mantê-lo lá, funciona também: o `frontend/api.js` aponta para
+`URL_BACKEND_PRODUCAO` sempre que a página não for servida pelo backend. Se o
+endereço do seu serviço no Render for outro, troque só essa constante.
 
 ## Opção B — serviço novo pelo `render.yaml`
 
@@ -50,6 +53,12 @@ quem estava logado precisa entrar de novo.
 3. `…/painel` > entre com `admin@restaurante.com` / `admin123`.
 4. Em **Usuários**, crie seu administrador com e-mail real, entre com ele e
    exclua o administrador padrão (a senha padrão não pode ser trocada pela API).
+
+## Se o login mostrar erro
+
+Abra o navegador em F12 > **Network**, tente entrar e clique na chamada `login`:
+a coluna *Request URL* mostra para onde o site está enviando o login. Ela deve
+começar com o endereço do seu serviço no Render (ou `127.0.0.1:8000` local).
 
 ## Pontos de atenção
 

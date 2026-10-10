@@ -15,20 +15,28 @@
 
 // ---------------------------------------------------------------------------
 // Endereço da API.
-// O backend (FastAPI) também entrega estas páginas, então o site e a API ficam
-// no MESMO endereço: no Render, em http://127.0.0.1:8000 rodando local, etc.
-// Nesses casos a API é simplesmente "o mesmo endereço da página".
 //
-// Única exceção: durante o desenvolvimento, se você abrir o front por outro
-// servidor (Live Server na porta 5500, ou o arquivo direto do disco), a API
-// continua sendo o backend local em URL_BACKEND_LOCAL.
+//  1) Página servida pelo próprio backend (ex.: o site no Render, ou
+//     http://127.0.0.1:8000 rodando local): a API é o MESMO endereço da página.
+//  2) Front aberto em outro servidor local (Live Server na 5500, etc.):
+//     usa o backend local em URL_BACKEND_LOCAL.
+//  3) Front hospedado em qualquer OUTRO lugar (Static Site, Netlify, domínio
+//     próprio, GitHub Pages...): usa a URL do backend no Render.
+//
+// Se o endereço do seu serviço no Render mudar, troque só URL_BACKEND_PRODUCAO.
 // ---------------------------------------------------------------------------
 const URL_BACKEND_LOCAL = "http://127.0.0.1:8000";
+const URL_BACKEND_PRODUCAO = "https://tcc-restaurante-8ecn.onrender.com";
 
 const ehLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-const servidoPeloBackend =
-    window.location.protocol.startsWith("http") && (!ehLocal || window.location.port === "8000");
-const API_BASE_URL = servidoPeloBackend ? window.location.origin : URL_BACKEND_LOCAL;
+const servidoPeloBackend = ehLocal
+    ? window.location.port === "8000"
+    : window.location.origin === new URL(URL_BACKEND_PRODUCAO).origin;
+const API_BASE_URL = servidoPeloBackend
+    ? window.location.origin
+    : ehLocal
+    ? URL_BACKEND_LOCAL
+    : URL_BACKEND_PRODUCAO;
 
 // ---------------------------------------------------------------------------
 // Sessão do usuário (token) - guardada no localStorage do navegador

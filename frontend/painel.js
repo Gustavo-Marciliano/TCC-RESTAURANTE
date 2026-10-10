@@ -1122,6 +1122,10 @@ async function iniciar() {
     }
     clearTimeout(dica);
 
+    if (!S.usuario || typeof S.usuario.tipo !== "number") {
+        return mostrarFalhaInicial("Resposta inesperada do servidor em " + API_BASE_URL + ".");
+    }
+
     if (S.usuario.tipo === 0) {
         $("#splash").innerHTML = `<div class="splash-caixa"><p>Esta área é só para a equipe</p>
             <small>Sua conta é de cliente. Use o site para fazer reservas e pedidos.</small>
