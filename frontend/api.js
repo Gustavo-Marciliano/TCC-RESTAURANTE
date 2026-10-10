@@ -15,19 +15,20 @@
 
 // ---------------------------------------------------------------------------
 // Endereço da API.
-// - Quando o site está aberto em "localhost" (rodando no seu computador),
-//   usa o backend local.
-// - Em qualquer outro endereço (site já publicado na internet), usa a URL
-//   pública do backend no Render.
+// O backend (FastAPI) também entrega estas páginas, então o site e a API ficam
+// no MESMO endereço: no Render, em http://127.0.0.1:8000 rodando local, etc.
+// Nesses casos a API é simplesmente "o mesmo endereço da página".
 //
-// TROQUE a linha "URL_BACKEND_PRODUCAO" abaixo pela URL que o Render te deu
-// ao publicar o backend (ex.: "https://tcc-restaurante-backend.onrender.com").
+// Única exceção: durante o desenvolvimento, se você abrir o front por outro
+// servidor (Live Server na porta 5500, ou o arquivo direto do disco), a API
+// continua sendo o backend local em URL_BACKEND_LOCAL.
 // ---------------------------------------------------------------------------
 const URL_BACKEND_LOCAL = "http://127.0.0.1:8000";
-const URL_BACKEND_PRODUCAO = "https://tcc-restaurante-8ecn.onrender.com";
 
 const ehLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-const API_BASE_URL = ehLocal ? URL_BACKEND_LOCAL : URL_BACKEND_PRODUCAO;
+const servidoPeloBackend =
+    window.location.protocol.startsWith("http") && (!ehLocal || window.location.port === "8000");
+const API_BASE_URL = servidoPeloBackend ? window.location.origin : URL_BACKEND_LOCAL;
 
 // ---------------------------------------------------------------------------
 // Sessão do usuário (token) - guardada no localStorage do navegador
@@ -105,10 +106,8 @@ function bloquearSeNaoForCliente(idContainer) {
             <div class="banner-mensagem info visivel">
                 Esta conta está logada como <strong>${sessao.tipo_usuario}</strong>.
                 As telas de <em>Pedidos</em> e <em>Reservas</em> deste site são feitas
-                para clientes. Para tarefas de funcionário/administrador (cardápio,
-                mesas, comandas etc.), use a documentação interativa da API em
-                <code>/docs</code>, ou
-                <a href="#" onclick="logout(); return false;">saia e entre com uma conta de cliente</a>.
+                para clientes. Para cardápio, mesas, comandas e pedidos da equipe, use o
+                <a href="painel.html"><strong>Painel da equipe</strong></a>.
             </div>
         `;
     }
@@ -195,14 +194,12 @@ async function apiFetch(caminho, opcoes = {}, _tentandoDeNovo = false) {
 // ---------------------------------------------------------------------------
 // Categorias do cardápio <-> tipos de produto do backend
 // -----------------------------------------------------------------------
-// O backend guarda só 4 tipos de produto (ver constants.py): PRATO(0),
-// BEBIDA(1), SOBREMESA(2) e ENTRADA(3). O frontend usa 4 abas para
-// combinar exatamente com isso:
-//   ENTRADA(3) -> "Entradas" | PRATO(0) -> "Pratos Principais"
-//   BEBIDA(1)     -> "Bebidas"  | SOBREMESA(2) -> "Sobremesas"
+// O backend guarda 4 tipos de produto (ver constants.py):
+//   ENTRADA(0) -> "Entradas" | PRATO(1) -> "Pratos Principais"
+//   BEBIDA(2)  -> "Bebidas"  | SOBREMESA(3) -> "Sobremesas"
 // ---------------------------------------------------------------------------
-const TIPO_PARA_CATEGORIA = { 3: "entradas", 0: "principais", 1: "bebidas", 2: "sobremesas" };
-const CATEGORIA_PARA_TIPO = { entradas: 3, principais: 0, bebidas: 1, sobremesas: 2 };
+const TIPO_PARA_CATEGORIA = { 0: "entradas", 1: "principais", 2: "bebidas", 3: "sobremesas" };
+const CATEGORIA_PARA_TIPO = { entradas: 0, principais: 1, bebidas: 2, sobremesas: 3 };
 
 const NOME_CATEGORIA = {
     entradas: "Entradas",
@@ -280,6 +277,13 @@ function atualizarNavAuth() {
                 </a>
             </li>
         `;
+    }
+
+    // --- Equipe (funcionário/admin): atalho para o painel no menu de topo ---
+    const menuTopo = document.querySelector("ul.menu");
+    const sessao = obterSessao();
+    if (menuTopo && sessao && ["Funcionário", "Administrador"].includes(sessao.tipo_usuario) && !menuTopo.querySelector(".link-painel")) {
+        menuTopo.insertAdjacentHTML("beforeend", '<li class="link-painel"><a href="painel.html">Painel da equipe</a></li>');
     }
 
     // --- Barra lateral (a.sidebar-item com ícones "user" e "log-out") ---

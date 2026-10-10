@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel da equipe | Restaurante</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="painel.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+<!-- Tela de carregamento inicial (o servidor gratuito pode levar um tempo para acordar) -->
+<div id="splash" class="splash">
+    <div class="splash-caixa">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="splashTexto">Conectando ao servidor…</p>
+        <small id="splashDica"></small>
+    </div>
+</div>
+
+<div id="app" class="app" hidden>
+    <aside class="lateral">
+        <a href="painel.html#inicio" class="lateral-logo" aria-label="Painel da equipe">
+            <img src="img/CHEN.png" alt="Logo do restaurante">
+        </a>
+
+        <nav id="menu" class="menu-lateral" aria-label="Seções do painel"></nav>
+
+        <div class="lateral-usuario">
+            <div class="avatar" id="avatar">?</div>
+            <div class="lateral-usuario-info">
+                <strong id="usuarioNome">—</strong>
+                <span id="usuarioTipo"></span>
+            </div>
+            <a href="index.html" class="icone" title="Ver o site dos clientes" aria-label="Ver o site dos clientes"><i data-lucide="external-link"></i></a>
+            <button class="icone" data-acao="sair" title="Sair" aria-label="Sair"><i data-lucide="log-out"></i></button>
+        </div>
+    </aside>
+
+    <main id="conteudo" class="conteudo" tabindex="-1"></main>
+</div>
+
+<div id="modais"></div>
+<div id="avisos" class="avisos" role="status" aria-live="polite"></div>
+
+<script src="api.js"></script>
+<script src="painel.js"></script>
+</body>
+</html>

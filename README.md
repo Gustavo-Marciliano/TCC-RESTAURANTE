@@ -46,20 +46,18 @@ testar.
 
 ### 2. Frontend
 
-Em **outro terminal**, sirva a pasta `frontend/` com um servidor local
-(não abra o `.html` só de dois cliques — alguns navegadores restringem
-`fetch()` em páginas abertas como arquivo local):
+Não precisa de segundo terminal: o próprio backend entrega o site. Com o
+`uvicorn` rodando, abra **http://127.0.0.1:8000** (clientes) ou
+**http://127.0.0.1:8000/painel** (equipe: administrador e funcionário).
 
-```bash
-cd frontend
-python3 -m http.server 5500
-```
+(Se preferir editar o front com o "Live Server" do VS Code ou
+`python3 -m http.server 5500` dentro de `frontend/`, também funciona: nesse
+caso a API continua sendo o backend local em `127.0.0.1:8000`.)
 
-Depois abra **http://127.0.0.1:5500/index.html** no navegador.
+### Publicar no Render
 
-(Se preferir, dá pra usar a extensão "Live Server" do VS Code em vez do
-`python -m http.server` — o importante é abrir por `http://`, não por
-`file://`.)
+Veja o passo a passo em [`DEPLOY.md`](DEPLOY.md): um único serviço no Render
+entrega API e site.
 
 ### 3. Testando
 
@@ -77,9 +75,9 @@ Se preferir testar como administrador, use a conta padrão:
 email: admin@restaurante.com
 senha: admin123
 ```
-(o login/cadastro do site é só pra clientes; funções de admin ficam
-disponíveis via `/docs`, já que o frontend atual não tem um painel
-administrativo.)
+(o login do site é o mesmo para todos: clientes caem no site e a equipe cai
+no **Painel da equipe**, em `/painel`. A documentação da API continua em
+`/docs`, mas não é mais necessária para o dia a dia.)
 
 ## O que precisou ser mudado para conectar os dois
 

@@ -1,0 +1,27 @@
+# Blueprint do Render: um único serviço entrega API + site.
+# Uso: Render > New > Blueprint > escolha o repositório.
+services:
+  - type: web
+    name: tcc-restaurante
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /saude
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: DATABASE_URL
+        sync: false        # o Render pede o valor na criação (cole a URL do Postgres)
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_FROM_NOME
+        value: Chenn Restaurante

@@ -259,7 +259,8 @@
 
             const parametros = new URLSearchParams(window.location.search);
             const destino = parametros.get("redirect");
-            window.location.href = destino ? destino : "index.html";
+            const ehEquipe = dados.tipo_usuario === "Funcionário" || dados.tipo_usuario === "Administrador";
+            window.location.href = destino ? destino : (ehEquipe ? "painel.html" : "index.html");
         } catch (erro) {
             erroEl.textContent = erro.message;
             erroEl.style.display = "block";
