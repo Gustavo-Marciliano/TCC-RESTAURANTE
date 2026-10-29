@@ -57,6 +57,10 @@ cookie) em um banco temporário — não toca no seu `banco.db`.
   `POST /auth/logout` apaga os cookies.
 - **CSRF:** pedidos que alteram dados e usam cookie precisam do cabeçalho
   `X-Requested-With: fetch` (o `api.js` já envia). Quem usa `Authorization: Bearer` (o `/docs`, testes) não precisa.
+- **Aviso de cookies (LGPD):** `frontend/cookies.js` mostra o banner com *Aceitar* / *Recusar* em todas as páginas.
+  *Recusar* mantém só os cookies essenciais (o de login, que não depende de consentimento): o site e o login
+  funcionam igual. A escolha fica no `localStorage`, vale 12 meses e serve de gatilho para futuros cookies opcionais
+  (`consentimentoCookies.permiteOpcionais()`). O link "gerenciar preferências" está na Política de Privacidade.
 - No navegador fica só um "recibo" sem segredo (`nome` e `tipo_usuario`) no `localStorage`, para escolher o menu.
 - Variáveis: `COOKIE_SECURE` (`true` em produção/HTTPS, `false` em http local) e
   `COOKIE_SAMESITE` (`lax` quando site e API estão no mesmo endereço — o caso padrão).
