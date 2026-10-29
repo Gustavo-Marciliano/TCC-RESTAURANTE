@@ -1,327 +1,239 @@
-from datetime import datetime, timedelta, timezone
+import logging
 import secrets
+import time
+from collections import defaultdict
+from datetime import datetime, timedelta
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
-from jose import jwt
 from sqlalchemy.orm import Session
 
-from constants import ADMIN, CLIENTE, FUNCIONARIO
-from dependencies import pegar_sessao, verificar_admin, verificar_staff, verificar_token
-from main import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, SECRET_KEY, bcrypt_context
-from models import Clientes, Usuario
-
+import security
+from constants import ADMIN, COMANDA_OCUPADA, CLIENTE, FUNCIONARIO, NOME_TIPO_USUARIO
+from database import pegar_sessao
+from dependencies import buscar_ou_404, protecao_csrf, verificar_admin, verificar_staff, verificar_token
 from email_service import enviar_codigo_recuperacao
-
+from models import Clientes, Comanda, Usuario
 from schemas import (
     ClienteDetalheSchema,
     LoginSchema,
+    RedefinirSenhaSchema,
+    SolicitarResetSchema,
     UsuarioResponseSchema,
     UsuarioSchema,
     UsuarioStaffSchema,
-    SolicitarResetSchema,
-    RedefinirSenhaSchema,
 )
 
+logger = logging.getLogger(__name__)
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
+CODIGO_RESET_VALIDADE = timedelta(minutes=10)
+INTERVALO_NOVO_CODIGO = timedelta(minutes=1)
+MAX_TENTATIVAS_RESET = 5  # palpites de código por e-mail, dentro da validade do código
 
 
-def nome_tipo_usuario(tipo: int) -> str:
-    return {CLIENTE: "Cliente", FUNCIONARIO: "Funcionário", ADMIN: "Administrador"}.get(tipo, "Desconhecido")
+def _criar_usuario(session: Session, dados: UsuarioSchema, tipo: int, ativo: int = 1) -> Usuario:
+    if session.query(Usuario).filter(Usuario.email == dados.email).first():
+        raise HTTPException(status_code=400, detail="Já existe um usuário cadastrado com esse e-mail")
 
-
-def criar_token(id_usuario: int, duracao_token: timedelta = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)) -> str:
-    data_expiracao = datetime.now(timezone.utc) + duracao_token
-    dic_info = {"sub": str(id_usuario), "exp": data_expiracao}  # sub = dono do token | exp = data de expiração
-    return jwt.encode(dic_info, SECRET_KEY, ALGORITHM)
-
-
-def autenticar_usuario(email: str, senha: str, session: Session):
-    usuario = session.query(Usuario).filter(Usuario.email == email).first()
-    if not usuario:
-        return False
-    if not bcrypt_context.verify(senha, usuario.senha):
-        return False
+    usuario = Usuario(nome=dados.nome, email=dados.email, senha=security.gerar_hash(dados.senha), ativo=ativo, tipo=tipo)
+    session.add(usuario)
+    session.commit()
+    session.refresh(usuario)
     return usuario
 
 
-# dominio/auth/ -> rota de autenticação
-@auth_router.get("/")
-async def home():
-    """Rota padrão de autenticação do sistema."""
-    return {"mensagem": "Você acessou a rota de autenticação!", "autenticado": False}
+def _autenticar(email: str, senha: str, session: Session) -> Usuario:
+    usuario = session.query(Usuario).filter(Usuario.email == email).first()
+    if not usuario or not security.verificar_senha(senha, usuario.senha):
+        raise HTTPException(status_code=400, detail="Usuário não encontrado ou credenciais inválidas")
+    if not usuario.ativo:
+        raise HTTPException(status_code=403, detail="Conta inativa. Fale com a administração")
+    return usuario
 
 
+# ---------------------------------------------------------------------------
+# Cadastro e gestão de usuários
+# ---------------------------------------------------------------------------
 @auth_router.post("/criar_conta", response_model=UsuarioResponseSchema)
-async def criar_conta(usuario_schema: UsuarioSchema, session: Session = Depends(pegar_sessao)):
+def criar_conta(dados: UsuarioSchema, session: Session = Depends(pegar_sessao)):
     """
-    Cadastro público de usuário. Todo cadastro feito por aqui entra sempre
-    como CLIENTE (tipo 0).
-
-    Importante: nesse ponto o usuário ainda NÃO pode fazer pedidos. Ele só se
-    torna um "cliente" de fato (com registro na tabela de clientes) quando
-    faz a primeira reserva de mesa, através de POST /reservas.
+    Cadastro público: sempre entra como CLIENTE. O usuário só vira "cliente"
+    de fato (podendo abrir comanda e pedir) ao fazer a primeira reserva.
     """
-    usuario_existente = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
-    if usuario_existente:
-        raise HTTPException(status_code=400, detail="Já existe um usuário cadastrado com esse e-mail")
-
-    senha_criptografada = bcrypt_context.hash(usuario_schema.senha)
-    novo_usuario = Usuario(
-        nome=usuario_schema.nome,
-        email=usuario_schema.email,
-        senha=senha_criptografada,
-        ativo=usuario_schema.ativo if usuario_schema.ativo is not None else 1,
-        tipo=CLIENTE,
-    )
-    session.add(novo_usuario)
-    session.commit()
-    session.refresh(novo_usuario)
-    return novo_usuario
+    return _criar_usuario(session, dados, CLIENTE)
 
 
 @auth_router.post("/criar_funcionario", response_model=UsuarioResponseSchema)
-async def criar_funcionario(
-    usuario_schema: UsuarioStaffSchema,
+def criar_funcionario(
+    dados: UsuarioStaffSchema,
     session: Session = Depends(pegar_sessao),
-    usuario_logado: Usuario = Depends(verificar_admin),
+    _: Usuario = Depends(verificar_admin),
 ):
-    """
-    Cria uma conta de FUNCIONARIO ou ADMIN.
-    Só o admin pode criar esse tipo de conta (funcionário não tem esse poder).
-    """
-    if usuario_schema.tipo not in (FUNCIONARIO, ADMIN):
+    """Cria conta de FUNCIONARIO ou ADMIN. Somente admin."""
+    if dados.tipo not in (FUNCIONARIO, ADMIN):
         raise HTTPException(status_code=400, detail="Tipo inválido. Use 1 para funcionário ou 2 para administrador")
-
-    usuario_existente = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
-    if usuario_existente:
-        raise HTTPException(status_code=400, detail="Já existe um usuário cadastrado com esse e-mail")
-
-    senha_criptografada = bcrypt_context.hash(usuario_schema.senha)
-    novo_usuario = Usuario(
-        nome=usuario_schema.nome,
-        email=usuario_schema.email,
-        senha=senha_criptografada,
-        ativo=usuario_schema.ativo if usuario_schema.ativo is not None else 1,
-        tipo=usuario_schema.tipo,
-    )
-    session.add(novo_usuario)
-    session.commit()
-    session.refresh(novo_usuario)
-    return novo_usuario
+    return _criar_usuario(session, dados, dados.tipo, dados.ativo)
 
 
 @auth_router.get("/usuarios", response_model=List[UsuarioResponseSchema])
-async def listar_usuarios(session: Session = Depends(pegar_sessao), usuario_logado: Usuario = Depends(verificar_admin)):
-    """Lista todos os usuários cadastrados. Somente admin."""
+def listar_usuarios(session: Session = Depends(pegar_sessao), _: Usuario = Depends(verificar_admin)):
+    """Lista todos os usuários. Somente admin."""
     return session.query(Usuario).all()
 
 
 @auth_router.get("/me", response_model=UsuarioResponseSchema)
-async def meus_dados(usuario_logado: Usuario = Depends(verificar_token)):
-    """Retorna os dados do usuário autenticado no momento."""
-    return usuario_logado
+def meus_dados(usuario: Usuario = Depends(verificar_token)):
+    return usuario
 
 
 @auth_router.get("/clientes/{id_cliente}", response_model=ClienteDetalheSchema)
-async def buscar_cliente(
+def buscar_cliente(
     id_cliente: int,
     session: Session = Depends(pegar_sessao),
-    usuario_logado: Usuario = Depends(verificar_staff),
+    _: Usuario = Depends(verificar_staff),
 ):
-    """Busca nome, email, contato e tipo de um cliente pelo id do cliente. Acesso: funcionário ou admin."""
-    cliente = session.query(Clientes).filter(Clientes.id == id_cliente).first()
-    if not cliente:
-        raise HTTPException(status_code=404, detail="Cliente não encontrado")
-
-    usuario = cliente.usuario  # relationship já definida em Clientes -> Usuario
-
+    """Nome, e-mail, contato e tipo de um cliente. Funcionário ou admin."""
+    cliente = buscar_ou_404(session, Clientes, id_cliente, "Cliente não encontrado")
     return ClienteDetalheSchema(
-        nome=usuario.nome,
-        email=usuario.email,
+        nome=cliente.usuario.nome,
+        email=cliente.usuario.email,
         contato=cliente.contato,
-        tipo=usuario.tipo,
+        tipo=cliente.usuario.tipo,
     )
 
+
 @auth_router.delete("/usuarios/{id_usuario}")
-async def excluir_conta(
+def excluir_conta(
     id_usuario: int,
     session: Session = Depends(pegar_sessao),
-    usuario_logado: Usuario = Depends(verificar_admin),
+    admin: Usuario = Depends(verificar_admin),
 ):
-    """
-    Exclui um cadastro de usuário (e, em cascata, o cliente/reservas/pedidos
-    ligados a ele). Somente admin tem permissão para deletar cadastros.
-    """
-    usuario = session.query(Usuario).filter(Usuario.id == id_usuario).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado")
-    if usuario.id == usuario_logado.id:
+    """Exclui o usuário e, em cascata, cliente/reservas/pedidos. Somente admin."""
+    usuario = buscar_ou_404(session, Usuario, id_usuario, "Usuário não encontrado")
+    if usuario.id == admin.id:
         raise HTTPException(status_code=400, detail="Você não pode excluir a própria conta enquanto está logado nela")
+
+    # Comandas abertas por esse cliente voltam a ficar livres (senão ficariam
+    # ocupadas para sempre, sem dono).
+    if usuario.cliente:
+        for comanda in session.query(Comanda).filter(
+            Comanda.id_cliente == usuario.cliente.id, Comanda.status == COMANDA_OCUPADA
+        ):
+            comanda.liberar()
 
     session.delete(usuario)
     session.commit()
     return {"mensagem": "Usuário deletado com sucesso!"}
 
-@auth_router.post("/login")
-async def login(login_schema: LoginSchema, session: Session = Depends(pegar_sessao)):
-    usuario = autenticar_usuario(login_schema.email, login_schema.senha, session)
-    if not usuario:
-        raise HTTPException(status_code=400, detail="Usuário não encontrado ou credenciais inválidas")
 
-    access_token = criar_token(usuario.id)
-    refresh_token = criar_token(usuario.id, duracao_token=timedelta(days=7))
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "Bearer",
-        "tipo_usuario": nome_tipo_usuario(usuario.tipo),
-    }
+# ---------------------------------------------------------------------------
+# Sessão (login por cookie HttpOnly)
+# ---------------------------------------------------------------------------
+@auth_router.post("/login")
+def login(dados: LoginSchema, response: Response, session: Session = Depends(pegar_sessao)):
+    """Valida as credenciais e grava a sessão em cookies HttpOnly (o token nunca vai no corpo)."""
+    usuario = _autenticar(dados.email, dados.senha, session)
+    security.definir_cookies_sessao(response, usuario.id)
+    return {"nome": usuario.nome, "tipo_usuario": NOME_TIPO_USUARIO.get(usuario.tipo, "Desconhecido")}
 
 
 @auth_router.post("/login-form")
-async def login_form(dados_formulario: OAuth2PasswordRequestForm = Depends(), session: Session = Depends(pegar_sessao)):
-    """Mesma coisa que /login, mas no formato de formulário (usado pelo botão 'Authorize' do Swagger)."""
-    usuario = autenticar_usuario(dados_formulario.username, dados_formulario.password, session)
-    if not usuario:
-        raise HTTPException(status_code=400, detail="Usuário não encontrado ou credenciais inválidas")
+def login_form(dados: OAuth2PasswordRequestForm = Depends(), session: Session = Depends(pegar_sessao)):
+    """Só para o botão 'Authorize' do /docs e para testes: devolve o token no corpo, sem cookies."""
+    usuario = _autenticar(dados.username, dados.password, session)
+    return {"access_token": security.criar_token(usuario.id), "token_type": "bearer"}
 
-    access_token = criar_token(usuario.id)
-    refresh_token = criar_token(usuario.id, duracao_token=timedelta(days=7))
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "Bearer",
-    }
+
+@auth_router.post("/refresh", dependencies=[Depends(protecao_csrf)])
+def renovar_sessao(request: Request, response: Response, session: Session = Depends(pegar_sessao)):
+    """Troca o cookie de acesso vencido por um novo, usando o cookie de renovação (7 dias)."""
+    id_usuario = security.ler_token(request.cookies.get(security.COOKIE_RENOVACAO), security.RENOVACAO)
+    usuario = session.get(Usuario, id_usuario) if id_usuario else None
+    if not usuario or not usuario.ativo:
+        raise HTTPException(status_code=401, detail="Sessão expirada. Entre novamente")
+
+    security.definir_cookie_acesso(response, usuario.id)
+    return {"mensagem": "Sessão renovada"}
+
+
+@auth_router.post("/logout", dependencies=[Depends(protecao_csrf)])
+def logout(response: Response):
+    security.apagar_cookies_sessao(response)
+    return {"mensagem": "Sessão encerrada"}
+
+
+# ---------------------------------------------------------------------------
+# Recuperação de senha (código de 6 dígitos por e-mail)
+# ---------------------------------------------------------------------------
+_tentativas_reset: dict = defaultdict(list)  # e-mail -> instantes dos palpites (em memória)
+
+
+def _registrar_tentativa_reset(email: str) -> None:
+    """Limita os palpites de código: sem isso, 1 milhão de combinações seriam testáveis em minutos."""
+    agora = time.monotonic()
+    recentes = [t for t in _tentativas_reset[email] if agora - t < CODIGO_RESET_VALIDADE.total_seconds()]
+    if len(recentes) >= MAX_TENTATIVAS_RESET:
+        raise HTTPException(status_code=429, detail="Muitas tentativas. Aguarde alguns minutos e peça um novo código")
+    recentes.append(agora)
+    _tentativas_reset[email] = recentes
+
 
 @auth_router.post("/solicitar-reset")
-async def solicitar_reset(
-    dados: SolicitarResetSchema,
-    session: Session = Depends(pegar_sessao)
-):
-    print(f"[solicitar-reset] Requisição recebida para o e-mail: {dados.email}")
+def solicitar_reset(dados: SolicitarResetSchema, session: Session = Depends(pegar_sessao)):
+    # Resposta igual exista ou não o e-mail: ninguém descobre quem tem conta.
+    resposta = {"mensagem": "Se o e-mail estiver cadastrado, enviamos um código de recuperação"}
 
-    usuario = session.query(Usuario).filter(
-        Usuario.email == dados.email
-    ).first()
-
+    usuario = session.query(Usuario).filter(Usuario.email == dados.email).first()
     if not usuario:
-        print(f"[solicitar-reset] Nenhum usuário encontrado com o e-mail {dados.email}")
-        raise HTTPException(
-            status_code=404,
-            detail="Usuário não encontrado"
-        )
+        return resposta
 
-    print(f"[solicitar-reset] Usuário encontrado: {usuario.nome} (id={usuario.id})")
+    agora = datetime.now()
+    if usuario.codigo_reset_expira and usuario.codigo_reset_expira - agora > CODIGO_RESET_VALIDADE - INTERVALO_NOVO_CODIGO:
+        return resposta  # código enviado há menos de 1 minuto: evita disparar e-mails em sequência
 
-    # Gera um código aleatório de 6 números
-    codigo = f"{secrets.randbelow(1000000):06d}"
-
-    # Código válido por 10 minutos
-    expiracao = datetime.now() + timedelta(minutes=10)
-
-    # Envia o código por e-mail
+    codigo = f"{secrets.randbelow(1_000_000):06d}"
     try:
-        enviar_codigo_recuperacao(
-            destinatario=usuario.email,
-            codigo=codigo,
-            nome=usuario.nome
-        )
-
-    except Exception as e:
-        print(f"[solicitar-reset] Falha ao enviar e-mail: {type(e).__name__}: {e}")
+        enviar_codigo_recuperacao(destinatario=usuario.email, codigo=codigo, nome=usuario.nome)
+    except Exception:
+        logger.exception("Falha ao enviar e-mail de recuperação (usuário id=%s)", usuario.id)
         raise HTTPException(
             status_code=500,
-            detail="Não foi possível enviar o e-mail de recuperação. Verifique a configuração do e-mail do servidor."
+            detail="Não foi possível enviar o e-mail de recuperação. Verifique a configuração do e-mail do servidor.",
         )
 
-    # Só salva o código depois que o e-mail foi enviado
+    # Só grava o código depois que o e-mail saiu
     usuario.codigo_reset = codigo
-    usuario.codigo_reset_expira = expiracao
-
+    usuario.codigo_reset_expira = agora + CODIGO_RESET_VALIDADE
     session.commit()
+    return resposta
 
-    print(f"[solicitar-reset] Código salvo e e-mail enviado para {usuario.email}")
 
-    return {
-        "mensagem": "Código de recuperação enviado para o seu e-mail"
-    }
-    
 @auth_router.post("/redefinir-senha")
-async def redefinir_senha(
-    dados: RedefinirSenhaSchema,
-    session: Session = Depends(pegar_sessao)
-):
-    print(f"[redefinir-senha] Requisição recebida para o e-mail: {dados.email}")
+def redefinir_senha(dados: RedefinirSenhaSchema, session: Session = Depends(pegar_sessao)):
+    def codigo_invalido():
+        return HTTPException(status_code=400, detail="Código inválido ou expirado")
 
-    usuario = session.query(Usuario).filter(
-        Usuario.email == dados.email
-    ).first()
+    usuario = session.query(Usuario).filter(Usuario.email == dados.email).first()
+    if not usuario or not usuario.codigo_reset or not usuario.codigo_reset_expira:
+        raise codigo_invalido()
 
-    if not usuario:
-        raise HTTPException(
-            status_code=404,
-            detail="Usuário não encontrado"
-        )
-
-    # Verifica se existe código
-    if not usuario.codigo_reset:
-        raise HTTPException(
-            status_code=400,
-            detail="Nenhum código de recuperação foi solicitado"
-        )
-        
-    # Impede redefinir para a mesma senha que já está em uso
-    if bcrypt_context.verify(dados.nova_senha, usuario.senha):
-        raise HTTPException(
-            status_code=400,
-            detail="A nova senha deve ser diferente da senha atual"
-        )
-        
-    # Verifica se o código expirou
-    if not usuario.codigo_reset_expira:
-        raise HTTPException(
-            status_code=400,
-            detail="Código de recuperação inválido"
-        )
+    _registrar_tentativa_reset(usuario.email)
 
     if datetime.now() > usuario.codigo_reset_expira:
-        usuario.codigo_reset = None
-        usuario.codigo_reset_expira = None
-
+        usuario.codigo_reset = usuario.codigo_reset_expira = None
         session.commit()
+        raise codigo_invalido()
 
-        raise HTTPException(
-            status_code=400,
-            detail="Código de recuperação expirado"
-        )
+    if not secrets.compare_digest(usuario.codigo_reset.encode(), dados.codigo.encode()):
+        raise codigo_invalido()
 
-    # Verifica se o código digitado é o mesmo que foi gerado
-    if usuario.codigo_reset != dados.codigo:
-        raise HTTPException(
-            status_code=400,
-            detail="Código de recuperação incorreto"
-        )
+    if security.verificar_senha(dados.nova_senha, usuario.senha):
+        raise HTTPException(status_code=400, detail="A nova senha deve ser diferente da senha atual")
 
-    # Criptografa a nova senha
-    usuario.senha = bcrypt_context.hash(dados.nova_senha)
-
-    # Invalida o código depois de usado
-    usuario.codigo_reset = None
-    usuario.codigo_reset_expira = None
-
+    usuario.senha = security.gerar_hash(dados.nova_senha)
+    usuario.codigo_reset = usuario.codigo_reset_expira = None  # código de uso único
     session.commit()
-
-    return {
-        "mensagem": "Senha redefinida com sucesso"
-    }
-    
-@auth_router.get("/refresh")
-async def use_refresh_token(usuario: Usuario = Depends(verificar_token)):
-    access_token = criar_token(usuario.id)
-    return {
-        "access_token": access_token,
-        "token_type": "Bearer",
-    }
+    _tentativas_reset.pop(usuario.email, None)
+    return {"mensagem": "Senha redefinida com sucesso"}

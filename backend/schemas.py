@@ -1,136 +1,106 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Resposta(BaseModel):
+    """Base dos schemas de resposta: permite devolver objetos do SQLAlchemy direto."""
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ---------------------------------------------------------------------------
 # Usuário / Autenticação
 # ---------------------------------------------------------------------------
 class UsuarioSchema(BaseModel):
-    """Usado no cadastro público. Todo cadastro público entra como CLIENTE."""
+    """Cadastro público. Todo cadastro público entra como CLIENTE."""
 
-    nome: str
-    email: str
-    senha: str
-    ativo: Optional[int] = 1
+    nome: str = Field(min_length=1, max_length=100)
+    email: str = Field(min_length=3, max_length=100)
+    senha: str = Field(min_length=6, max_length=72)  # 72 = limite do bcrypt
 
-    class Config:
-        from_attributes = True
 
-class ClienteDetalheSchema(BaseModel):
-    nome: str
-    email: str
-    contato: Optional[str] = None
+class UsuarioStaffSchema(UsuarioSchema):
+    """Usado pelo admin para criar funcionário (1) ou administrador (2)."""
+
     tipo: int
-
-    class Config:
-        from_attributes = True
-
-class UsuarioStaffSchema(BaseModel):
-    """Usado pelo admin para criar contas de funcionário ou administrador."""
-
-    nome: str
-    email: str
-    senha: str
-    tipo: int  # 1 = funcionário, 2 = admin
-    ativo: Optional[int] = 1
-
-    class Config:
-        from_attributes = True
+    ativo: int = 1
 
 
-class UsuarioResponseSchema(BaseModel):
+class UsuarioResponseSchema(Resposta):
     id: int
     nome: str
     email: str
     ativo: int
     tipo: int
 
-    class Config:
-        from_attributes = True
+
+class ClienteDetalheSchema(Resposta):
+    nome: str
+    email: str
+    contato: Optional[str] = None
+    tipo: int
 
 
 class LoginSchema(BaseModel):
     email: str
     senha: str
 
-    class Config:
-        from_attributes = True
 
 class SolicitarResetSchema(BaseModel):
     email: str
-
-    class Config:
-        from_attributes = True
 
 
 class RedefinirSenhaSchema(BaseModel):
     email: str
     codigo: str
-    nova_senha: str
+    nova_senha: str = Field(min_length=6, max_length=72)
 
-    class Config:
-        from_attributes = True
+
 # ---------------------------------------------------------------------------
 # Mesas / Reservas
 # ---------------------------------------------------------------------------
 class MesaSchema(BaseModel):
-    numero: int
-    capacidade: int
-
-    class Config:
-        from_attributes = True
+    numero: int = Field(gt=0)
+    capacidade: int = Field(gt=0)
 
 
-class MesaResponseSchema(BaseModel):
+class MesaResponseSchema(Resposta):
     id: int
     numero: int
     capacidade: int
     status: int
 
-    class Config:
-        from_attributes = True
-
 
 class ReservaSchema(BaseModel):
     id_mesa: int
     data_reserva: datetime
-    # Só é obrigatório na primeira reserva do usuário (quando ele ainda não é
-    # cliente formal). Nas próximas reservas o contato já salvo é reaproveitado.
-    contato: Optional[str] = None
-
-    class Config:
-        from_attributes = True
+    # Obrigatório só na primeira reserva (quando o usuário ainda não é cliente)
+    contato: Optional[str] = Field(default=None, max_length=20)
 
 
-class ReservaResponseSchema(BaseModel):
+class ReservaResponseSchema(Resposta):
     id: int
     id_cliente: int
     id_mesa: int
     data_reserva: datetime
     status: int
 
-    class Config:
-        from_attributes = True
-
 
 # ---------------------------------------------------------------------------
 # Produtos (cardápio)
 # ---------------------------------------------------------------------------
 class ProdutoSchema(BaseModel):
-    nome: str
-    preco: float
+    nome: str = Field(min_length=1, max_length=100)
+    preco: float = Field(ge=0)
     tipo: int
-    descricao: Optional[str] = None
+    descricao: Optional[str] = Field(default=None, max_length=255)
     disponivel: Optional[bool] = True
-    imagem_url: Optional[str] = None
-
-    class Config:
-        from_attributes = True
+    imagem_url: Optional[str] = Field(default=None, max_length=500)
 
 
-class ProdutoResponseSchema(BaseModel):
+class ProdutoResponseSchema(Resposta):
     id: int
     nome: str
     preco: float
@@ -139,66 +109,45 @@ class ProdutoResponseSchema(BaseModel):
     disponivel: bool
     imagem_url: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
 
 # ---------------------------------------------------------------------------
 # Comandas
 # ---------------------------------------------------------------------------
 class ComandaAbrirSchema(BaseModel):
-    # Só é usado quando quem chama a rota é funcionário/admin, para abrir a
-    # comanda em nome de um cliente específico.
+    # Só usado por funcionário/admin, para abrir a comanda em nome de um cliente
     id_cliente: Optional[int] = None
 
-    class Config:
-        from_attributes = True
 
-
-class ComandaResponseSchema(BaseModel):
+class ComandaResponseSchema(Resposta):
     id: int
     numero: int
     status: int
     id_cliente: Optional[int] = None
-
-    class Config:
-        from_attributes = True
 
 
 # ---------------------------------------------------------------------------
 # Pedidos
 # ---------------------------------------------------------------------------
 class PedidoSchema(BaseModel):
-    # Opcional para o cliente comum: se não informado, o sistema usa a
-    # comanda que ele já tem aberta. Funcionário/admin precisam informar,
-    # já que estão lançando o pedido em nome de outra pessoa.
+    # Opcional para o cliente (usa a comanda aberta dele); obrigatório para a equipe
     numero_comanda: Optional[int] = None
-
-    class Config:
-        from_attributes = True
 
 
 class ItemPedidoSchema(BaseModel):
     id_produto: int
-    quantidade: int
-    observacao: Optional[str] = None
-
-    class Config:
-        from_attributes = True
+    quantidade: int = Field(gt=0, le=99)
+    observacao: Optional[str] = Field(default=None, max_length=255)
 
 
-class ItemPedidoResponseSchema(BaseModel):
+class ItemPedidoResponseSchema(Resposta):
     id: int
     id_produto: int
     quantidade: int
     preco_unitario: float
     observacao: Optional[str] = None
 
-    class Config:
-        from_attributes = True
 
-
-class PedidoResponseSchema(BaseModel):
+class PedidoResponseSchema(Resposta):
     id: int
     id_comanda: int
     id_cliente: int
@@ -206,5 +155,10 @@ class PedidoResponseSchema(BaseModel):
     total: float
     itens: List[ItemPedidoResponseSchema] = []
 
-    class Config:
-        from_attributes = True
+
+class ExtratoComandaSchema(Resposta):
+    comanda: int
+    status: int
+    total_consumido: float
+    quantidade_pedidos: int
+    pedidos: List[PedidoResponseSchema]

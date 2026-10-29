@@ -255,7 +255,7 @@
                 body: JSON.stringify({ email, senha }),
             });
 
-            if (!dados || !dados.access_token) {
+            if (!dados || !dados.tipo_usuario) {
                 throw new Error(
                     "O servidor respondeu de forma inesperada (" + API_BASE_URL + "). " +
                     "Tente de novo em instantes; se continuar, avise a equipe."
@@ -265,7 +265,9 @@
             salvarSessao(dados);
 
             const parametros = new URLSearchParams(window.location.search);
-            const destino = parametros.get("redirect");
+            // só aceita páginas do próprio site (ex.: "pedidos.html"); bloqueia "https://outro-site" e "javascript:"
+            const pedido = parametros.get("redirect");
+            const destino = pedido && /^[\w-]+\.html$/.test(pedido) ? pedido : null;
             const ehEquipe = dados.tipo_usuario === "Funcionário" || dados.tipo_usuario === "Administrador";
             window.location.href = destino ? destino : (ehEquipe ? "painel.html" : "index.html");
         } catch (erro) {

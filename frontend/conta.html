@@ -130,6 +130,9 @@
     <script>
         exigirLogin();
 
+        const escapar = (v) =>
+            String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
         function nomeTipo(tipo) {
             if (tipo === 2) return 'Administrador';
             if (tipo === 1) return 'Funcionário';
@@ -155,8 +158,8 @@
                 container.innerHTML = `
                     <div class="conta-card">
                         <div class="conta-avatar">${inicial}</div>
-                        <div class="conta-linha"><span>Nome</span><span>${dados.nome}</span></div>
-                        <div class="conta-linha"><span>E-mail</span><span>${dados.email}</span></div>
+                        <div class="conta-linha"><span>Nome</span><span>${escapar(dados.nome)}</span></div>
+                        <div class="conta-linha"><span>E-mail</span><span>${escapar(dados.email)}</span></div>
                         <div class="conta-linha"><span>Tipo de conta</span><span>${nomeTipo(dados.tipo)}</span></div>
                         <div class="conta-linha"><span>Status</span><span>${dados.ativo ? 'Ativa' : 'Inativa'}</span></div>
                         ${avisoHtml}
@@ -167,7 +170,7 @@
                 `;
                 criarIconesSeDisponivel();
             } catch (erro) {
-                container.innerHTML = `<p style="color:#f87171; font-size:13px;">${erro.message}</p>`;
+                container.innerHTML = `<p style="color:#f87171; font-size:13px;">${escapar(erro.message)}</p>`;
             }
         }
 

@@ -13,37 +13,35 @@
 #   tipo 1 (BEBIDA)    -> aba "Bebidas"
 #   tipo 2 (SOBREMESA) -> aba "Sobremesas"
 
-from sqlalchemy.orm import sessionmaker
-
-from constants import ENTRADA, BEBIDA, PRATO, SOBREMESA
-from models import Mesas, Produto, db
-
-Session = sessionmaker(bind=db)
-session = Session()
+from constants import BEBIDA, ENTRADA, PRATO, SOBREMESA
+from database import SessionLocal
+from models import Mesas, Produto
 
 MESAS_EXEMPLO = [
     (1, 4), (2, 2), (3, 4), (4, 4), (5, 6), (6, 4), (7, 2),
     (8, 2), (9, 2), (10, 6), (11, 4), (12, 2), (13, 8),
 ]
 
-def _img(foto_id):
-    """Monta a URL do Unsplash no mesmo padrão já usado no frontend (api.js)."""
-    return f"https://images.unsplash.com/{foto_id}?auto=format&fit=crop&w=600&q=80"
+def _img(foto):
+    """URL completa fica como está; um id do Unsplash (photo-...) vira a URL no padrão do frontend."""
+    if foto.startswith("http"):
+        return foto
+    return f"https://images.unsplash.com/{foto}?auto=format&fit=crop&w=600&q=80"
 
 
 PRODUTOS_EXEMPLO = [
     # --- Entradas (ENTRADA) ---
-    ("Bruschetta Tradicional", "Pão italiano grelhado, tomates frescos, manjericão e azeite extravirgem.", 18.90, ENTRADA, _img("photo-1572695157366-5e585ab2b69f")),
-    ("Caldo Verde Português", "Caldo com batatas, couve fininha e rodelas de chouriço defumado.", 16.90, ENTRADA, _img("photo-1547592180-85f173990554")),
-    ("Batata Frita Rústica", "Corte artesanal rústico com ervas finas e maionese da casa.", 14.90, ENTRADA, _img("photo-1573080496219-bb080dd4f877")),
-    ("Bolinha de Bacalhau", "Porção com 6 unidades recheadas com bacalhau temperado.", 19.90, ENTRADA, _img("photo-1601050690597-df0568f70950")),
-    ("Dadinhos de Tapioca", "Porção com 8 dadinhos de tapioca, queijo coalho e geleia de pimenta.", 21.50, ENTRADA, _img("photo-1541833602-72220e29d7d1")),
+    ("Bruschetta Tradicional", "Pão italiano grelhado, tomates frescos, manjericão e azeite extravirgem.", 18.90, ENTRADA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRHvd9wYRCqh3Tnl5qkW2tVYX3qI2f4M9MkcyVE9T8ifw&s=10")),
+    ("Caldo Verde Português", "Caldo com batatas, couve fininha e rodelas de chouriço defumado.", 16.90, ENTRADA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTRqJ6iP77jwXsQ73hw_k4-d9YuqfjdCUX5LvncHKt80w&s=10")),
+    ("Batata Frita Rústica", "Corte artesanal rústico com ervas finas e maionese da casa.", 14.90, ENTRADA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrx1BKELio2P9NtyNo9jHcO1r5vEjVqSW6941Un18_tg&s=10")),
+    ("Bolinha de Bacalhau", "Porção com 6 unidades recheadas com bacalhau temperado.", 19.90, ENTRADA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRaXigZhD9yKbn1bzRj70ber1yQpZlD0Ed9Wbj-od9qnw&s=10")),
+    ("Dadinhos de Tapioca", "Porção com 8 dadinhos de tapioca, queijo coalho e geleia de pimenta.", 21.50, ENTRADA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQtDqBZnFtcR_xJc9pSB9zgCv_WcBWCLTphIK-v-JWuOg&s=10")),
     # --- Pratos Principais (PRATO) ---
-    ("Spaghetti Carbonara", "Massa fresca artesanal, guanciale crocante, ovos e queijo pecorino.", 46.90, PRATO, _img("photo-1612874742237-6526221588e3")),
-    ("Risoto de Cogumelos", "Arroz arbóreo cremoso com mix de cogumelos frescos e parmesão.", 52.90, PRATO, _img("photo-1476124369491-e7addf5db371")),
-    ("Filé Mignon ao Poivre", "Medalhão grelhado ao ponto com molho de pimentas e purê de batatas.", 68.00, PRATO, _img("photo-1544025162-d76694265947")),
-    ("Salmão Grelhado", "Posta fresca com crosta de ervas finas e legumes salteados.", 62.50, PRATO, _img("photo-1519708227418-c8fd9a32b7a2")),
-    ("Picanha Grelhada Premium", "Corte nobre servido com farofa crocante, vinagrete e arroz biro-biro.", 74.90, PRATO, _img("photo-1432139555190-58524dae6a55")),
+    ("Spaghetti Carbonara", "Massa fresca artesanal, guanciale crocante, ovos e queijo pecorino.", 46.90, PRATO, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTJS_TaqlRm3CrLh6CsKMyxD2jd6Rf4pPk9rblhEc8cyA&s=10")),
+    ("Risoto de Cogumelos", "Arroz arbóreo cremoso com mix de cogumelos frescos e parmesão.", 52.90, PRATO, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRneTkgtspyPigdJ0ObjixUFXsctoW8UsSL10ekAJa4VA&s=10")),
+    ("Filé Mignon ao Poivre", "Medalhão grelhado ao ponto com molho de pimentas e purê de batatas.", 68.00, PRATO, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSyIUshha8oexpWXDeWqx1dpiFteAPxdOm6P3K1-zwWIw&s=10")),
+    ("Salmão Grelhado", "Posta fresca com crosta de ervas finas e legumes salteados.", 62.50, PRATO, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRnwrLHJ7-kJbJJnr9hj11-L6DfpTElYO7KVozSSwsRng&s=10")),
+    ("Picanha Grelhada Premium", "Corte nobre servido com farofa crocante, vinagrete e arroz biro-biro.", 74.90, PRATO, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSl77_OzVle84at6jpDYrKtuQ--Qgo0CnpK2_qCrbNWoA&s=10")),
     # --- Bebidas (BEBIDA) ---
     ("Coca-Cola Lata", "Lata 350ml servida gelada.", 7.00, BEBIDA, _img("photo-1554866585-cd94860890b7")),
     ("Suco de Laranja", "Copo 400ml de suco 100% natural espremido na hora.", 9.50, BEBIDA, _img("photo-1613478223719-2ab802602423")),
@@ -53,42 +51,36 @@ PRODUTOS_EXEMPLO = [
     # --- Sobremesas (SOBREMESA) ---
     ("Petit Gâteau", "Bolo quente de chocolate belga com sorvete de baunilha.", 22.00, SOBREMESA, _img("photo-1624353365286-3f8d62daad51")),
     ("Macarons Franceses", "Torre de biscoitos franceses recheados em sabores sortidos.", 14.00, SOBREMESA, _img("photo-1569864358642-9d1684040f43")),
-    ("Tiramisù Tradicional", "Biscoito champanhe, café e creme de mascarpone.", 24.50, SOBREMESA, _img("photo-1571877227200-a0d98ea607e9")),
-    ("Cheesecake de Frutas Vermelhas", "Base de biscoito, creme de queijo e calda caseira.", 21.00, SOBREMESA, _img("photo-1533134242443-d4fd215305ad")),
+    ("Tiramisù Tradicional", "Biscoito champanhe, café e creme de mascarpone.", 24.50, SOBREMESA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSP9-mZgmVKSZf7g8PIbxe2RmC8Wc5JuzLycHSSC-uw-g&s=10")),
+    ("Cheesecake de Frutas Vermelhas", "Base de biscoito, creme de queijo e calda caseira.", 21.00, SOBREMESA, _img("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSXqN-vHEbnDukP0EL8nXkWCZZvb-_aT1BuJjp4Nto3Eg&s=10")),
     ("Brownie com Gelato", "Brownie denso de chocolate 70% com nozes e gelato de creme.", 23.90, SOBREMESA, _img("photo-1606313564200-e75d5e30476c")),
 ]
 
 
 def seed():
-    criadas_mesas = 0
-    for numero, capacidade in MESAS_EXEMPLO:
-        existe = session.query(Mesas).filter(Mesas.numero == numero).first()
-        if not existe:
-            session.add(Mesas(numero=numero, capacidade=capacidade))
-            criadas_mesas += 1
+    with SessionLocal() as session:
+        mesas_novas = produtos_novos = fotos_preenchidas = 0
 
-    criados_produtos = 0
-    atualizados_produtos = 0
-    for nome, descricao, preco, tipo, imagem_url in PRODUTOS_EXEMPLO:
-        existe = session.query(Produto).filter(Produto.nome == nome).first()
-        if not existe:
-            session.add(Produto(
-                nome=nome, preco=preco, tipo=tipo, descricao=descricao,
-                disponivel=True, imagem_url=imagem_url,
-            ))
-            criados_produtos += 1
-        elif not existe.imagem_url:
-            # Produto já existia (de uma execução anterior do seed, antes de
-            # existir foto por produto) — só preenche a foto que está faltando.
-            existe.imagem_url = imagem_url
-            atualizados_produtos += 1
+        for numero, capacidade in MESAS_EXEMPLO:
+            if not session.query(Mesas).filter(Mesas.numero == numero).first():
+                session.add(Mesas(numero=numero, capacidade=capacidade))
+                mesas_novas += 1
 
-    session.commit()
-    print(f"{criadas_mesas} mesa(s) nova(s) criada(s).")
-    print(f"{criados_produtos} produto(s) novo(s) criado(s).")
-    print(f"{atualizados_produtos} produto(s) existente(s) com foto preenchida.")
+        for nome, descricao, preco, tipo, imagem_url in PRODUTOS_EXEMPLO:
+            existente = session.query(Produto).filter(Produto.nome == nome).first()
+            if not existente:
+                session.add(Produto(nome=nome, preco=preco, tipo=tipo, descricao=descricao, imagem_url=imagem_url))
+                produtos_novos += 1
+            elif not existente.imagem_url:
+                existente.imagem_url = imagem_url  # só completa a foto que faltava
+                fotos_preenchidas += 1
+
+        session.commit()
+
+    print(f"{mesas_novas} mesa(s) nova(s) criada(s).")
+    print(f"{produtos_novos} produto(s) novo(s) criado(s).")
+    print(f"{fotos_preenchidas} produto(s) existente(s) com foto preenchida.")
 
 
 if __name__ == "__main__":
     seed()
-    session.close()

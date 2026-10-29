@@ -1,238 +1,185 @@
-from typing import List, Optional
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from constants import (
-    ADMIN,
-    COMANDA_OCUPADA,
-    FUNCIONARIO,
-    PEDIDO_ANDAMENTO,
-    PEDIDO_CANCELADO,
-    PEDIDO_CONCLUIDO,
-    PEDIDO_PENDENTE,
+from constants import PEDIDO_ANDAMENTO, PEDIDO_CANCELADO, PEDIDO_CONCLUIDO, PEDIDO_PENDENTE, COMANDA_OCUPADA
+from database import pegar_sessao
+from dependencies import (
+    buscar_ou_404,
+    consulta_do_usuario,
+    eh_dono_ou_staff,
+    eh_staff,
+    exigir_cliente,
+    verificar_admin,
+    verificar_staff,
+    verificar_token,
 )
-from dependencies import pegar_cliente, pegar_sessao, verificar_admin, verificar_staff, verificar_token
-from models import Clientes, Comanda, ItemPedido, Pedido, Produto, Usuario
+from models import Comanda, ItemPedido, Pedido, Produto, Usuario
 from schemas import ItemPedidoSchema, PedidoResponseSchema, PedidoSchema
 
-# Todas as rotas de pedidos exigem autenticação (igual na pizzaria)
+# Todas as rotas de pedidos exigem login (verificar_token roda uma vez por requisição)
 order_router = APIRouter(prefix="/pedidos", tags=["pedidos"], dependencies=[Depends(verificar_token)])
 
 
-def _pode_ver_ou_editar(usuario: Usuario, pedido: Pedido, session: Session) -> bool:
-    """Dono do pedido, funcionário ou admin podem ver/alterar."""
-    if usuario.tipo in (FUNCIONARIO, ADMIN):
-        return True
-    cliente = pegar_cliente(usuario, session)
-    return cliente is not None and cliente.id == pedido.id_cliente
+def _buscar_pedido(session: Session, id_pedido: int, usuario: Usuario, acao: str) -> Pedido:
+    """Pedido existente que o usuário pode mexer (dono, funcionário ou admin)."""
+    pedido = buscar_ou_404(session, Pedido, id_pedido, "Pedido não encontrado")
+    if not eh_dono_ou_staff(usuario, pedido.id_cliente, session):
+        raise HTTPException(status_code=403, detail=f"Você não tem autorização para {acao} esse pedido")
+    return pedido
 
 
-@order_router.get("/")
-async def home():
-    """Rota padrão de pedidos do sistema. Todas as rotas de pedidos precisam de autenticação."""
-    return {"mensagem": "Você acessou a rota de pedidos!"}
+def _exigir_pendente(pedido: Pedido) -> None:
+    if pedido.status != PEDIDO_PENDENTE:
+        raise HTTPException(status_code=400, detail="Esse pedido não está mais pendente e não pode ser alterado")
+
+
+def _salvar(session: Session, pedido: Pedido) -> Pedido:
+    session.commit()
+    session.refresh(pedido)
+    return pedido
+
+
+def _comanda_do_pedido(session: Session, dados: PedidoSchema, usuario: Usuario) -> Comanda:
+    """Descobre em qual comanda o pedido será lançado, conforme quem pede."""
+    if eh_staff(usuario):
+        if not dados.numero_comanda:
+            raise HTTPException(status_code=400, detail="Informe 'numero_comanda' para lançar o pedido")
+        comanda = session.query(Comanda).filter(Comanda.numero == dados.numero_comanda).first()
+        if not comanda:
+            raise HTTPException(status_code=404, detail="Comanda não encontrada")
+        return comanda
+
+    cliente = exigir_cliente(usuario, session)
+    if dados.numero_comanda:
+        comanda = session.query(Comanda).filter(Comanda.numero == dados.numero_comanda).first()
+        if not comanda:
+            raise HTTPException(status_code=404, detail="Comanda não encontrada")
+        if comanda.id_cliente != cliente.id:
+            raise HTTPException(status_code=403, detail="Essa comanda não pertence a você")
+        return comanda
+
+    comanda = (
+        session.query(Comanda).filter(Comanda.id_cliente == cliente.id, Comanda.status == COMANDA_OCUPADA).first()
+    )
+    if not comanda:
+        raise HTTPException(status_code=400, detail="Você não tem nenhuma comanda aberta. Abra uma comanda antes de pedir")
+    return comanda
 
 
 @order_router.post("/", response_model=PedidoResponseSchema)
-async def criar_pedido(
-    pedido_schema: PedidoSchema,
+def criar_pedido(
+    dados: PedidoSchema,
     session: Session = Depends(pegar_sessao),
     usuario: Usuario = Depends(verificar_token),
 ):
     """
-    Cria um novo pedido dentro de uma comanda já aberta (ver POST /comandas/abrir).
-
-    - Cliente: não precisa informar 'numero_comanda' — o sistema usa
-      automaticamente a comanda que ele já tem aberta. Se quiser, ele ainda
-      pode informar o número, desde que seja o da própria comanda.
-    - Funcionário/admin: precisa informar 'numero_comanda', já que está
-      lançando o pedido em nome de outra pessoa.
+    Cria um pedido numa comanda já aberta (ver POST /comandas/abrir).
+    Cliente: usa a comanda aberta dele (o número é opcional). Funcionário/admin:
+    precisa informar 'numero_comanda'.
     """
-    if usuario.tipo in (FUNCIONARIO, ADMIN):
-        if not pedido_schema.numero_comanda:
-            raise HTTPException(status_code=400, detail="Informe 'numero_comanda' para lançar o pedido")
-        comanda = session.query(Comanda).filter(Comanda.numero == pedido_schema.numero_comanda).first()
-        if not comanda:
-            raise HTTPException(status_code=404, detail="Comanda não encontrada")
-    else:
-        cliente = pegar_cliente(usuario, session)
-        if not cliente:
-            raise HTTPException(status_code=400, detail="Você ainda não é cliente. Faça uma reserva primeiro")
-
-        if pedido_schema.numero_comanda:
-            comanda = session.query(Comanda).filter(Comanda.numero == pedido_schema.numero_comanda).first()
-            if not comanda:
-                raise HTTPException(status_code=404, detail="Comanda não encontrada")
-            if comanda.id_cliente != cliente.id:
-                raise HTTPException(status_code=403, detail="Essa comanda não pertence a você")
-        else:
-            comanda = (
-                session.query(Comanda)
-                .filter(Comanda.id_cliente == cliente.id, Comanda.status == COMANDA_OCUPADA)
-                .first()
-            )
-            if not comanda:
-                raise HTTPException(
-                    status_code=400, detail="Você não tem nenhuma comanda aberta. Abra uma comanda antes de pedir"
-                )
-
+    comanda = _comanda_do_pedido(session, dados, usuario)
     if comanda.status != COMANDA_OCUPADA or not comanda.id_cliente:
         raise HTTPException(status_code=400, detail="Essa comanda ainda não foi aberta para nenhum cliente")
 
-    novo_pedido = Pedido(id_comanda=comanda.id, id_cliente=comanda.id_cliente, total=0, status=PEDIDO_PENDENTE)
-    session.add(novo_pedido)
-    session.commit()
-    session.refresh(novo_pedido)
-    return novo_pedido
+    pedido = Pedido(id_comanda=comanda.id, id_cliente=comanda.id_cliente)
+    session.add(pedido)
+    return _salvar(session, pedido)
 
 
 @order_router.get("/listar", response_model=List[PedidoResponseSchema])
-async def listar_pedidos(session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)):
-    """Funcionário/admin veem todos os pedidos. Cliente vê somente os próprios."""
-    if usuario.tipo in (FUNCIONARIO, ADMIN):
-        return session.query(Pedido).all()
-
-    cliente = pegar_cliente(usuario, session)
-    if not cliente:
-        return []
-    return session.query(Pedido).filter(Pedido.id_cliente == cliente.id).all()
+def listar_pedidos(session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)):
+    """Equipe vê todos os pedidos; cliente vê só os próprios."""
+    return consulta_do_usuario(session, Pedido, usuario).all()
 
 
 @order_router.get("/{id_pedido}", response_model=PedidoResponseSchema)
-async def visualizar_pedido(
-    id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)
-):
-    pedido = session.query(Pedido).filter(Pedido.id == id_pedido).first()
-    if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido não encontrado")
-    if not _pode_ver_ou_editar(usuario, pedido, session):
-        raise HTTPException(status_code=403, detail="Você não tem autorização para ver esse pedido")
-    return pedido
+def visualizar_pedido(id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)):
+    return _buscar_pedido(session, id_pedido, usuario, "ver")
 
 
 @order_router.post("/{id_pedido}/itens", response_model=PedidoResponseSchema)
-async def adicionar_item(
+def adicionar_item(
     id_pedido: int,
-    item_schema: ItemPedidoSchema,
+    dados: ItemPedidoSchema,
     session: Session = Depends(pegar_sessao),
     usuario: Usuario = Depends(verificar_token),
 ):
-    """Adiciona um item do cardápio ao pedido (recalcula o total automaticamente)."""
-    pedido = session.query(Pedido).filter(Pedido.id == id_pedido).first()
-    if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido não encontrado")
-    if not _pode_ver_ou_editar(usuario, pedido, session):
-        raise HTTPException(status_code=403, detail="Você não tem autorização para alterar esse pedido")
-    if pedido.status != PEDIDO_PENDENTE:
-        raise HTTPException(status_code=400, detail="Esse pedido não está mais pendente e não pode ser alterado")
+    """Adiciona um item do cardápio ao pedido e recalcula o total."""
+    pedido = _buscar_pedido(session, id_pedido, usuario, "alterar")
+    _exigir_pendente(pedido)
 
-    produto = session.query(Produto).filter(Produto.id == item_schema.id_produto).first()
-    if not produto:
-        raise HTTPException(status_code=404, detail="Produto não encontrado")
+    produto = buscar_ou_404(session, Produto, dados.id_produto, "Produto não encontrado")
     if not produto.disponivel:
         raise HTTPException(status_code=400, detail="Esse produto não está disponível no momento")
 
-    item = ItemPedido(
-        id_pedido=pedido.id,
-        id_produto=produto.id,
-        quantidade=item_schema.quantidade,
-        preco_unitario=float(produto.preco),
-        observacao=item_schema.observacao,
+    session.add(
+        ItemPedido(
+            id_pedido=pedido.id,
+            id_produto=produto.id,
+            quantidade=dados.quantidade,
+            preco_unitario=float(produto.preco),
+            observacao=dados.observacao,
+        )
     )
-    session.add(item)
     session.flush()
+    session.refresh(pedido)  # recarrega a lista de itens, já com o novo
     pedido.calcular_total()
-    session.commit()
-    session.refresh(pedido)
-    return pedido
+    return _salvar(session, pedido)
 
 
 @order_router.delete("/itens/{id_item}", response_model=PedidoResponseSchema)
-async def remover_item(
-    id_item: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)
-):
-    """Remove um item do pedido (só permitido enquanto o pedido está pendente)."""
-    item = session.query(ItemPedido).filter(ItemPedido.id == id_item).first()
-    if not item:
-        raise HTTPException(status_code=404, detail="Item não encontrado")
-
-    pedido = session.query(Pedido).filter(Pedido.id == item.id_pedido).first()
-    if not _pode_ver_ou_editar(usuario, pedido, session):
-        raise HTTPException(status_code=403, detail="Você não tem autorização para alterar esse pedido")
-    if pedido.status != PEDIDO_PENDENTE:
-        raise HTTPException(status_code=400, detail="Esse pedido não está mais pendente e não pode ser alterado")
+def remover_item(id_item: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)):
+    """Remove um item (só enquanto o pedido está pendente)."""
+    item = buscar_ou_404(session, ItemPedido, id_item, "Item não encontrado")
+    pedido = _buscar_pedido(session, item.id_pedido, usuario, "alterar")
+    _exigir_pendente(pedido)
 
     session.delete(item)
     session.flush()
-    pedido.calcular_total()
-    session.commit()
     session.refresh(pedido)
-    return pedido
+    pedido.calcular_total()
+    return _salvar(session, pedido)
 
 
 @order_router.post("/{id_pedido}/andamento", response_model=PedidoResponseSchema)
-async def marcar_andamento(
-    id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_staff)
-):
-    """Marca o pedido como em preparo/andamento. Funcionário ou admin."""
-    pedido = session.query(Pedido).filter(Pedido.id == id_pedido).first()
-    if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido não encontrado")
+def marcar_andamento(id_pedido: int, session: Session = Depends(pegar_sessao), _: Usuario = Depends(verificar_staff)):
+    """Pedido pendente -> em preparo. Funcionário ou admin."""
+    pedido = buscar_ou_404(session, Pedido, id_pedido, "Pedido não encontrado")
+    _exigir_pendente(pedido)
+    if not pedido.itens:
+        raise HTTPException(status_code=400, detail="Adicione itens ao pedido antes de iniciar o preparo")
 
     pedido.status = PEDIDO_ANDAMENTO
-    session.commit()
-    session.refresh(pedido)
-    return pedido
+    return _salvar(session, pedido)
 
 
 @order_router.post("/{id_pedido}/concluir", response_model=PedidoResponseSchema)
-async def concluir_pedido(
-    id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_staff)
-):
-    """Marca o pedido como concluído/entregue. Funcionário ou admin."""
-    pedido = session.query(Pedido).filter(Pedido.id == id_pedido).first()
-    if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido não encontrado")
+def concluir_pedido(id_pedido: int, session: Session = Depends(pegar_sessao), _: Usuario = Depends(verificar_staff)):
+    """Pedido em preparo -> concluído/entregue. Funcionário ou admin."""
+    pedido = buscar_ou_404(session, Pedido, id_pedido, "Pedido não encontrado")
+    if pedido.status != PEDIDO_ANDAMENTO:
+        raise HTTPException(status_code=400, detail="Só é possível concluir um pedido que está em preparo")
 
     pedido.status = PEDIDO_CONCLUIDO
-    session.commit()
-    session.refresh(pedido)
-    return pedido
+    return _salvar(session, pedido)
 
 
 @order_router.post("/{id_pedido}/cancelar", response_model=PedidoResponseSchema)
-async def cancelar_pedido(
-    id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)
-):
-    """Cancela um pedido (não deleta). Dono do pedido, funcionário ou admin."""
-    pedido = session.query(Pedido).filter(Pedido.id == id_pedido).first()
-    if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido não encontrado")
-    if not _pode_ver_ou_editar(usuario, pedido, session):
-        raise HTTPException(status_code=403, detail="Você não tem autorização para cancelar esse pedido")
+def cancelar_pedido(id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_token)):
+    """Cancela (sem deletar) um pedido pendente ou em preparo. Dono, funcionário ou admin."""
+    pedido = _buscar_pedido(session, id_pedido, usuario, "cancelar")
+    if pedido.status not in (PEDIDO_PENDENTE, PEDIDO_ANDAMENTO):
+        raise HTTPException(status_code=400, detail="Esse pedido já foi concluído ou cancelado")
 
     pedido.status = PEDIDO_CANCELADO
-    session.commit()
-    session.refresh(pedido)
-    return pedido
+    return _salvar(session, pedido)
 
 
 @order_router.delete("/{id_pedido}")
-async def deletar_pedido(
-    id_pedido: int, session: Session = Depends(pegar_sessao), usuario: Usuario = Depends(verificar_admin)
-):
-    """
-    Exclui um pedido definitivamente do banco de dados.
-
-    Regra do restaurante: um funcionário NÃO pode deletar pedidos — essa ação
-    é exclusiva do admin (por isso a dependência é verificar_admin, e não
-    verificar_staff).
-    """
-    pedido = session.query(Pedido).filter(Pedido.id == id_pedido).first()
-    if not pedido:
-        raise HTTPException(status_code=404, detail="Pedido não encontrado")
-
-    session.delete(pedido)
+def deletar_pedido(id_pedido: int, session: Session = Depends(pegar_sessao), _: Usuario = Depends(verificar_admin)):
+    """Exclui o pedido definitivamente. Regra do restaurante: só o admin (funcionário não)."""
+    session.delete(buscar_ou_404(session, Pedido, id_pedido, "Pedido não encontrado"))
     session.commit()
     return {"mensagem": f"Pedido {id_pedido} deletado com sucesso"}

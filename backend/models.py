@@ -1,65 +1,17 @@
-import os
 from datetime import datetime
 
-from dotenv import load_dotenv
-from sqlalchemy import (
-    Column,
-    DateTime,
-    ForeignKey,
-    Integer,
-    Numeric,
-    String,
-    Boolean,
-    create_engine
-)
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy.orm import relationship
 
-from constants import (
-    ATIVO,
-    CLIENTE,
-    COMANDA_LIVRE,
-    MESA_DISPONIVEL,
-    PEDIDO_PENDENTE,
-    PRATO,
-    RESERVA_ATIVA
-)
+from constants import ATIVO, CLIENTE, COMANDA_LIVRE, COMANDA_OCUPADA, MESA_DISPONIVEL, PEDIDO_PENDENTE, PRATO, RESERVA_ATIVA
+from database import Base
 
-load_dotenv()
-
-# ============================================================
-# CONEXÃO COM O BANCO DE DADOS
-# ============================================================
-
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-# Se DATABASE_URL existir:
-#     usa PostgreSQL
+# Os modelos usam o construtor padrão do SQLAlchemy: Usuario(nome=..., email=...).
+# Valores omitidos assumem o default de cada coluna.
 #
-# Se não existir:
-#     usa SQLite local (banco.db)
-if not DATABASE_URL:
-    DATABASE_URL = "sqlite:///banco.db"
+# alembic revision --autogenerate -m "mensagem"   -> gera a migração
+# alembic upgrade head                            -> aplica no banco
 
-# check_same_thread é necessário somente para SQLite
-connect_args = {}
-
-if DATABASE_URL.startswith("sqlite"):
-    connect_args = {
-        "check_same_thread": False
-    }
-
-# Cria a conexão
-db = create_engine(
-    DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True
-)
-
-# ============================================================
-# BASE DO SQLALCHEMY
-# ============================================================
-
-Base = declarative_base()
 
 class Usuario(Base):
     __tablename__ = "usuarios"
@@ -73,40 +25,17 @@ class Usuario(Base):
     codigo_reset = Column(String(6), nullable=True)
     codigo_reset_expira = Column(DateTime, nullable=True)
 
-    cliente = relationship(
-        "Clientes",
-        back_populates="usuario",
-        uselist=False,
-        cascade="all, delete-orphan"
-    )
+    cliente = relationship("Clientes", back_populates="usuario", uselist=False, cascade="all, delete-orphan")
 
-    def __init__(
-        self,
-        nome,
-        email,
-        senha,
-        ativo=ATIVO,
-        tipo=CLIENTE
-    ):
-        self.nome = nome
-        self.email = email
-        self.senha = senha
-        self.ativo = ativo
-        self.tipo = tipo
-        
+
 class Mesas(Base):
     __tablename__ = "mesas"
 
-    id = Column("id", Integer, primary_key=True, autoincrement=True)
-    numero = Column("numero", Integer, unique=True, nullable=False)
-    capacidade = Column("capacidade", Integer, nullable=False)
-    # 1 = disponível / 0 = reservada
-    status = Column("status", Integer, default=MESA_DISPONIVEL, nullable=False)
-
-    def __init__(self, numero, capacidade, status=MESA_DISPONIVEL):
-        self.numero = numero
-        self.capacidade = capacidade
-        self.status = status
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    numero = Column(Integer, unique=True, nullable=False)
+    capacidade = Column(Integer, nullable=False)
+    # 1 = disponível / 0 = reservada (a disponibilidade real por horário é calculada, ver dependencies.py)
+    status = Column(Integer, default=MESA_DISPONIVEL, nullable=False)
 
 
 class Clientes(Base):
@@ -121,10 +50,6 @@ class Clientes(Base):
     pedidos = relationship("Pedido", back_populates="cliente", cascade="all, delete-orphan")
     comandas = relationship("Comanda", back_populates="cliente")
 
-    def __init__(self, id_usuario, contato):
-        self.id_usuario = id_usuario
-        self.contato = contato
-
 
 class Reserva(Base):
     __tablename__ = "reservas"
@@ -138,118 +63,74 @@ class Reserva(Base):
     cliente = relationship("Clientes", back_populates="reservas")
     mesa = relationship("Mesas")
 
-    def __init__(self, id_cliente, id_mesa, data_reserva, status=RESERVA_ATIVA):
-        self.id_cliente = id_cliente
-        self.id_mesa = id_mesa
-        self.data_reserva = data_reserva
-        self.status = status
-
 
 class Comanda(Base):
     """
-    Comandas físicas do restaurante (ex.: 20 comandas numeradas de 1 a 20).
-    Cada comanda fica LIVRE até um cliente "abrir" ela pra si; a partir daí
-    os pedidos daquele atendimento ficam vinculados a essa comanda.
+    Comandas físicas do restaurante (numeradas de 1 a TOTAL_COMANDAS).
+    Ficam LIVRES até serem abertas para um cliente; os pedidos do atendimento
+    ficam vinculados a elas.
     """
 
     __tablename__ = "comandas"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     numero = Column(Integer, unique=True, nullable=False)
-    # 1 = livre / 0 = ocupada
-    status = Column(Integer, default=COMANDA_LIVRE, nullable=False)
+    status = Column(Integer, default=COMANDA_LIVRE, nullable=False)  # 1 = livre / 0 = ocupada
     id_cliente = Column(Integer, ForeignKey("clientes.id"), nullable=True)
     aberta_em = Column(DateTime, nullable=True)
 
     cliente = relationship("Clientes", back_populates="comandas")
     pedidos = relationship("Pedido", back_populates="comanda", cascade="all, delete-orphan")
 
-    def __init__(self, numero, status=COMANDA_LIVRE, id_cliente=None, aberta_em=None):
-        self.numero = numero
-        self.status = status
+    def ocupar(self, id_cliente: int) -> None:
+        self.status = COMANDA_OCUPADA
         self.id_cliente = id_cliente
-        self.aberta_em = aberta_em
+        self.aberta_em = datetime.now()
+
+    def liberar(self) -> None:
+        self.status = COMANDA_LIVRE
+        self.id_cliente = None
+        self.aberta_em = None
 
 
 class Produto(Base):
     __tablename__ = "produtos"
 
-    id = Column("id", Integer, primary_key=True, autoincrement=True)
-    nome = Column("nome", String(100), nullable=False)
-    descricao = Column("descricao", String(255), nullable=True)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    nome = Column(String(100), nullable=False)
+    descricao = Column(String(255), nullable=True)
     preco = Column(Numeric(10, 2), nullable=False)
-    tipo = Column("tipo", Integer, default=PRATO, nullable=False)
-    disponivel = Column("disponivel", Boolean, default=True, nullable=False)
-    imagem_url = Column("imagem_url", String(500), nullable=True)
-
-    def __init__(self, nome, preco, tipo=PRATO, descricao=None, disponivel=True, imagem_url=None):
-        self.nome = nome
-        self.preco = preco
-        self.tipo = tipo
-        self.descricao = descricao
-        self.disponivel = disponivel
-        self.imagem_url = imagem_url
+    tipo = Column(Integer, default=PRATO, nullable=False)
+    disponivel = Column(Boolean, default=True, nullable=False)
+    imagem_url = Column(String(500), nullable=True)
 
 
 class Pedido(Base):
     __tablename__ = "pedidos"
 
-    id = Column("id", Integer, primary_key=True, autoincrement=True)
-    id_comanda = Column("id_comanda", Integer, ForeignKey("comandas.id"), nullable=False)
-    id_cliente = Column("id_cliente", Integer, ForeignKey("clientes.id"), nullable=False)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    id_comanda = Column(Integer, ForeignKey("comandas.id"), nullable=False)
+    id_cliente = Column(Integer, ForeignKey("clientes.id"), nullable=False)
     total = Column(Numeric(10, 2), default=0, nullable=False)
-    status = Column("status", Integer, default=PEDIDO_PENDENTE, nullable=False)
-    data_pedido = Column("data_pedido", DateTime, nullable=False)
+    status = Column(Integer, default=PEDIDO_PENDENTE, nullable=False)
+    data_pedido = Column(DateTime, default=datetime.now, nullable=False)
 
     comanda = relationship("Comanda", back_populates="pedidos")
     cliente = relationship("Clientes", back_populates="pedidos")
     itens = relationship("ItemPedido", cascade="all, delete-orphan")
 
-    def __init__(self, id_comanda, id_cliente, total=0, status=PEDIDO_PENDENTE):
-        self.id_comanda = id_comanda
-        self.id_cliente = id_cliente
-        self.total = total
-        self.status = status
-        self.data_pedido = datetime.now()
-
-    def calcular_total(self):
-        # percorre todos os itens do pedido e soma preco_unitario * quantidade
+    def calcular_total(self) -> None:
         self.total = sum(float(item.preco_unitario) * item.quantidade for item in self.itens)
 
 
 class ItemPedido(Base):
     __tablename__ = "itens_pedido"
 
-    id = Column("id", Integer, primary_key=True, autoincrement=True)
-    id_pedido = Column("id_pedido", Integer, ForeignKey("pedidos.id"), nullable=False)
-    id_produto = Column("id_produto", Integer, ForeignKey("produtos.id"), nullable=False)
-    quantidade = Column("quantidade", Integer, nullable=False)
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    id_pedido = Column(Integer, ForeignKey("pedidos.id"), nullable=False)
+    id_produto = Column(Integer, ForeignKey("produtos.id"), nullable=False)
+    quantidade = Column(Integer, nullable=False)
     preco_unitario = Column(Numeric(10, 2), nullable=False)
-    observacao = Column("observacao", String(255), nullable=True)
+    observacao = Column(String(255), nullable=True)
 
     produto = relationship("Produto")
-
-    def __init__(self, id_pedido, id_produto, quantidade, preco_unitario, observacao=None):
-        self.id_pedido = id_pedido
-        self.id_produto = id_produto
-        self.quantidade = quantidade
-        self.preco_unitario = preco_unitario
-        self.observacao = observacao
-
-
-class Restaurante(Base):
-    __tablename__ = "restaurante"
-
-    id = Column("id", Integer, primary_key=True, autoincrement=True)
-    nome = Column("nome", String(100), nullable=False)
-    endereco = Column("endereco", String(200), nullable=False)
-    cnpj = Column("cnpj", String(14), unique=True, nullable=False)
-
-    def __init__(self, nome, endereco, cnpj):
-        self.nome = nome
-        self.endereco = endereco
-        self.cnpj = cnpj
-
-
-# alembic revision --autogenerate -m "Initial Migration" - gera o arquivo de migração
-# alembic upgrade head - aplica as mudanças no banco de dados

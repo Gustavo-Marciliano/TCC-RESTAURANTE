@@ -25,7 +25,8 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 
-from models import Base, DATABASE_URL  # Certifique-se de importar a classe Base do seu arquivo models.py
+from settings import DATABASE_URL
+from models import Base  # noqa: E402 (importar os modelos registra as tabelas na Base)
 target_metadata = Base.metadata
 
 # Usa a mesma URL de banco que o models.py (SQLite local ou DATABASE_URL de

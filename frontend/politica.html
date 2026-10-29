@@ -74,13 +74,13 @@
         </table>
         </div>
 
-        <h2>3. Armazenamento no navegador (localStorage)</h2>
-        <p>Diferente de muitos sites, este sistema <strong>não utiliza cookies</strong>. Em vez disso, os seguintes dados ficam salvos localmente, no navegador do próprio usuário, por meio do recurso <code>localStorage</code>:</p>
+        <h2>3. Cookies e armazenamento no navegador</h2>
+        <p>Este sistema usa apenas o que é <strong>estritamente necessário</strong> para funcionar. Não há cookies de publicidade, rastreamento ou análise de comportamento.</p>
         <ul>
-            <li><strong>Token de sessão (login):</strong> mantém o usuário autenticado entre uma visita e outra.</li>
-            <li><strong>Carrinho de pedido:</strong> mantém os itens escolhidos caso o usuário navegue entre páginas do site antes de finalizar o pedido.</li>
+            <li><strong>Cookies de sessão (login):</strong> dois cookies <em>HttpOnly</em> (que o JavaScript da página não consegue ler) mantêm o usuário autenticado. O de acesso vale por 1 hora e o de renovação por 7 dias; ambos são apagados ao sair da conta.</li>
+            <li><strong>Dados de apoio no navegador (localStorage):</strong> o nome e o tipo da conta (sem senha ou token), para ajustar o menu, e o carrinho de pedido, para não perder os itens escolhidos ao navegar entre páginas.</li>
         </ul>
-        <p>Esses dados ficam apenas no dispositivo do próprio usuário, não são compartilhados com terceiros, e podem ser apagados a qualquer momento limpando os dados do navegador ou fazendo logout no sistema.</p>
+        <p>Esses dados ficam apenas no dispositivo do próprio usuário, não são compartilhados com terceiros, e podem ser apagados a qualquer momento fazendo logout ou limpando os dados do navegador.</p>
 
         <h2>4. Por que coletamos esses dados (finalidade)</h2>
         <p>Os dados são usados exclusivamente para:</p>

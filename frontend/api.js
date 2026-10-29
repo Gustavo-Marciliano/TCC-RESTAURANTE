@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------
  * Arquivo compartilhado por todas as páginas do site. Centraliza:
  *   - endereço da API e chamadas HTTP (fetch)
- *   - sessão do usuário (token JWT guardado no localStorage do navegador)
+ *   - sessão do usuário (login por cookie HttpOnly; o navegador envia o cookie sozinho)
  *   - mapeamento entre as categorias do cardápio (frontend) e os tipos de
  *     produto que existem no backend
  *   - helpers de formatação (moeda, status de pedido/reserva)
@@ -39,43 +39,59 @@ const API_BASE_URL = servidoPeloBackend
     : URL_BACKEND_PRODUCAO;
 
 // ---------------------------------------------------------------------------
-// Sessão do usuário (token) - guardada no localStorage do navegador
+// Sessão do usuário
+//
+// O login fica em cookies HttpOnly gravados pelo servidor: o JavaScript da
+// página NÃO enxerga o token (por isso um XSS não consegue roubá-lo).
+// No localStorage guardamos só um "recibo" sem segredo ({ nome, tipo_usuario })
+// para a interface saber se há alguém logado e qual menu mostrar. Quem decide
+// de verdade se a sessão vale é o servidor (resposta 401 limpa o recibo).
 // ---------------------------------------------------------------------------
-const AUTH_STORAGE_KEY = "restaurante_auth";
+const SESSAO_STORAGE_KEY = "restaurante_usuario";
+
+// Versões antigas guardavam o token no localStorage: apaga se ainda existir.
+localStorage.removeItem("restaurante_auth");
 
 function salvarSessao(dadosLogin) {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(dadosLogin));
+    localStorage.setItem(
+        SESSAO_STORAGE_KEY,
+        JSON.stringify({ nome: dadosLogin.nome, tipo_usuario: dadosLogin.tipo_usuario })
+    );
 }
 
 function obterSessao() {
-    const bruto = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!bruto) return null;
     try {
-        return JSON.parse(bruto);
+        return JSON.parse(localStorage.getItem(SESSAO_STORAGE_KEY));
     } catch {
         return null;
     }
 }
 
 function limparSessao() {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    localStorage.removeItem(SESSAO_STORAGE_KEY);
 }
 
 function estaLogado() {
-    const sessao = obterSessao();
-    return !!(sessao && sessao.access_token);
+    return !!obterSessao();
 }
 
-function logout() {
+async function logout() {
+    try {
+        await fetch(`${API_BASE_URL}/auth/logout`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "X-Requested-With": "fetch" },
+        });
+    } catch {
+        // sem rede: ainda assim encerramos a sessão deste lado
+    }
     limparSessao();
     window.location.href = "login.html";
 }
 
 /**
  * Recria os ícones da lucide-icons se a biblioteca tiver carregado.
- * Usar isso em vez de chamar lucide.createIcons() diretamente evita que a
- * página quebre inteira caso o CDN de ícones não carregue (ex.: sem
- * internet, ad-blocker, etc.) — nesse caso só os ícones somem.
+ * Evita que a página quebre inteira caso o CDN de ícones não carregue.
  */
 function criarIconesSeDisponivel() {
     if (window.lucide && typeof window.lucide.createIcons === "function") {
@@ -97,10 +113,8 @@ function exigirLogin() {
 
 /**
  * As telas de Pedidos e Reservas são feitas para CLIENTES. Se uma conta de
- * Funcionário/Administrador estiver logada, a API corretamente recusa
- * operações como abrir comanda (ela pede um id_cliente que o site não tem
- * como fornecer) — em vez de deixar esse erro técnico aparecer pro usuário,
- * mostramos aqui uma explicação amigável e paramos por aí.
+ * Funcionário/Administrador estiver logada, mostramos uma explicação amigável
+ * em vez do erro técnico da API.
  *
  * Retorna true se a página pode seguir carregando normalmente (é cliente).
  */
@@ -122,58 +136,50 @@ function bloquearSeNaoForCliente(idContainer) {
     return false;
 }
 
-/**
- * Tenta trocar o access_token vencido por um novo, usando o refresh_token
- * (válido por 7 dias) contra GET /auth/refresh. Retorna true se conseguiu.
- */
-async function tentarRenovarToken() {
-    const sessao = obterSessao();
-    if (!sessao || !sessao.refresh_token) return false;
-
-    try {
-        const resposta = await fetch(`${API_BASE_URL}/auth/refresh`, {
-            headers: { Authorization: `Bearer ${sessao.refresh_token}` },
-        });
-        if (!resposta.ok) return false;
-
-        const dados = await resposta.json();
-        sessao.access_token = dados.access_token;
-        salvarSessao(sessao);
-        return true;
-    } catch {
-        return false;
+// Transforma o "detail" de erro da API (texto, ou lista no caso de 422) em texto legível
+function mensagemDeErro(detail, status) {
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail.length) {
+        return detail.map((d) => `${(d.loc || []).slice(-1)[0] || "campo"}: ${d.msg}`).join(". ");
     }
+    return `Erro ${status} ao falar com o servidor`;
 }
 
 // ---------------------------------------------------------------------------
-// Helper central para chamar a API (adiciona o token automaticamente e
-// renova sozinho quando ele expira)
+// Helper central para chamar a API. Envia os cookies (credentials) e o
+// cabeçalho X-Requested-With (proteção CSRF do backend). Se a sessão expirar
+// no meio da navegação, renova sozinho com o cookie de renovação (7 dias).
 // ---------------------------------------------------------------------------
-async function apiFetch(caminho, opcoes = {}, _tentandoDeNovo = false) {
-    const sessao = obterSessao();
-    const headers = { "Content-Type": "application/json", ...(opcoes.headers || {}) };
+let renovacaoEmAndamento = null;
 
-    if (sessao && sessao.access_token) {
-        headers["Authorization"] = `Bearer ${sessao.access_token}`;
-    }
+function renovarSessao() {
+    // várias chamadas podem receber 401 ao mesmo tempo: todas esperam a mesma renovação
+    renovacaoEmAndamento ??= fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-Requested-With": "fetch" },
+    })
+        .then((r) => r.ok)
+        .catch(() => false)
+        .finally(() => {
+            renovacaoEmAndamento = null;
+        });
+    return renovacaoEmAndamento;
+}
+
+async function apiFetch(caminho, opcoes = {}, _jaRenovou = false) {
+    const headers = { "Content-Type": "application/json", "X-Requested-With": "fetch", ...(opcoes.headers || {}) };
 
     let resposta;
     try {
-        resposta = await fetch(`${API_BASE_URL}${caminho}`, { ...opcoes, headers });
-    } catch (erroDeRede) {
-        throw new Error(
-            "Não foi possível conectar ao servidor. Verifique se a API está rodando em " + API_BASE_URL
-        );
+        resposta = await fetch(`${API_BASE_URL}${caminho}`, { ...opcoes, headers, credentials: "include" });
+    } catch {
+        throw new Error("Não foi possível conectar ao servidor. Verifique se a API está rodando em " + API_BASE_URL);
     }
 
-    // O token de acesso dura pouco tempo (30 minutos). Se ele expirou no meio
-    // da navegação, tenta renovar automaticamente com o refresh_token
-    // (validade de 7 dias) antes de jogar o usuário pra tela de login de novo.
-    if (resposta.status === 401 && !_tentandoDeNovo && sessao && sessao.refresh_token) {
-        const renovou = await tentarRenovarToken();
-        if (renovou) {
-            return apiFetch(caminho, opcoes, true);
-        }
+    const ehRotaDeLogin = caminho.startsWith("/auth/login");
+    if (resposta.status === 401 && !_jaRenovou && !ehRotaDeLogin && estaLogado() && (await renovarSessao())) {
+        return apiFetch(caminho, opcoes, true);
     }
 
     const texto = await resposta.text();
@@ -187,11 +193,8 @@ async function apiFetch(caminho, opcoes = {}, _tentandoDeNovo = false) {
     }
 
     if (!resposta.ok) {
-        if (resposta.status === 401) {
-            limparSessao();
-        }
-        const mensagem = corpo && corpo.detail ? corpo.detail : `Erro ${resposta.status} ao falar com o servidor`;
-        const erro = new Error(mensagem);
+        if (resposta.status === 401 && !ehRotaDeLogin) limparSessao();
+        const erro = new Error(mensagemDeErro(corpo && corpo.detail, resposta.status));
         erro.status = resposta.status;
         throw erro;
     }
@@ -209,13 +212,6 @@ async function apiFetch(caminho, opcoes = {}, _tentandoDeNovo = false) {
 // ---------------------------------------------------------------------------
 const TIPO_PARA_CATEGORIA = { 3: "entradas", 0: "principais", 1: "bebidas", 2: "sobremesas" };
 const CATEGORIA_PARA_TIPO = { entradas: 3, principais: 0, bebidas: 1, sobremesas: 2 };
-
-const NOME_CATEGORIA = {
-    entradas: "Entradas",
-    principais: "Pratos Principais",
-    bebidas: "Bebidas",
-    sobremesas: "Sobremesas",
-};
 
 // Imagem ilustrativa por categoria. Usada apenas como RESERVA (fallback)
 // para produtos que ainda não têm uma foto própria cadastrada, ou caso a

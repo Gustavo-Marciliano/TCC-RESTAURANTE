@@ -5,11 +5,10 @@ CLIENTE = 0
 FUNCIONARIO = 1
 ADMIN = 2
 
-# ---------------------------------------------------------------------------
-# Ativo / Inativo (usado no campo "ativo" do usuário)
-# ---------------------------------------------------------------------------
+NOME_TIPO_USUARIO = {CLIENTE: "Cliente", FUNCIONARIO: "Funcionário", ADMIN: "Administrador"}
+
+# Campo "ativo" do usuário: 1 = pode entrar, 0 = bloqueado
 ATIVO = 1
-INATIVO = 0
 
 # ---------------------------------------------------------------------------
 # Status de mesa

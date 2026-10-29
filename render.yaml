@@ -13,10 +13,10 @@ services:
         value: 3.12.8
       - key: SECRET_KEY
         generateValue: true
-      - key: ALGORITHM
-        value: HS256
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: "60"
+      - key: COOKIE_SECURE      # login por cookie: só trafega por HTTPS
+        value: "true"
       - key: DATABASE_URL
         sync: false        # o Render pede o valor na criação (cole a URL do Postgres)
       - key: BREVO_API_KEY

@@ -1,144 +1,147 @@
 # Restaurante — Frontend + Backend
 
-Projeto completo: o frontend estático (`frontend/`) conectado de verdade à
-API FastAPI (`backend/`). Este README explica como colocar os dois pra
-rodar juntos. Documentação específica de cada regra de negócio da API
-continua em `backend/README.md`.
-
-## Atualização — correções de bugs reportados
-
-Duas coisas foram corrigidas depois do primeiro teste:
-
-1. **Token expirando forçava login de novo.** O token de acesso dura só 30
-   minutos (config do backend) e o app não estava renovando ele sozinho.
-   Agora `api.js` detecta quando uma chamada falha por token vencido e
-   renova automaticamente em segundo plano usando o `refresh_token`
-   (válido por 7 dias) — sem interromper o que você está fazendo.
-2. **"Minha Conta" caía de novo no login, e usar a conta admin/funcionário
-   nas telas de Pedidos/Reservas mostrava um erro pedindo `id_cliente`.**
-   Criei uma página real `conta.html` (mostra nome, e-mail, tipo de conta).
-   E como essas telas são feitas pra **clientes** — a API pede `id_cliente`
-   quando quem está logado é funcionário/admin, porque nesse caso ele abriria
-   a comanda em nome de outra pessoa — agora o site detecta isso e mostra um
-   aviso claro em vez do erro cru, orientando a usar `/docs` ou trocar de
-   conta.
+Site estático (`frontend/`, HTML/CSS/JS puro) servido pela API FastAPI (`backend/`).
+Um único serviço entrega as duas coisas.
 
 ## Como rodar
-
-### 1. Backend (API)
 
 ```bash
 cd backend
 pip install -r requirements.txt
+cp .env.example .env        # edite o SECRET_KEY (instruções dentro do arquivo)
 uvicorn main:app --reload
 ```
 
-A API sobe em `http://127.0.0.1:8000` (documentação interativa em
-`http://127.0.0.1:8000/docs`). Deixe esse terminal aberto.
+- Site dos clientes: http://127.0.0.1:8000
+- Painel da equipe: http://127.0.0.1:8000/painel
+- Documentação da API: http://127.0.0.1:8000/docs (use "Authorize" com e-mail e senha)
 
-> Se aparecer o aviso `(trapped) error reading bcrypt version` no console,
-> pode ignorar — é só um conflito de versão entre `passlib` e `bcrypt` na
-> hora de detectar a versão instalada, não afeta login nem senha.
+No primeiro start o backend cria sozinho as tabelas, as 20 comandas e uma conta
+admin (`admin@restaurante.com` / `admin123`, ou o que estiver em `ADMIN_EMAIL`/`ADMIN_SENHA`).
+**Troque essa senha:** crie seu próprio admin em *Usuários* e exclua o padrão.
 
-O banco (`banco.db`) já vem com uma conta admin, 13 mesas e 20 produtos de
-exemplo (veja "Dados de exemplo" abaixo) — não precisa rodar mais nada pra
-testar.
+Mesas e cardápio de exemplo: `python seed_dados.py` (só adiciona, nunca apaga; pode rodar várias vezes).
+Para começar do zero localmente, apague `backend/banco.db` e suba a API de novo.
 
-### 2. Frontend
+## Testes
 
-Não precisa de segundo terminal: o próprio backend entrega o site. Com o
-`uvicorn` rodando, abra **http://127.0.0.1:8000** (clientes) ou
-**http://127.0.0.1:8000/painel** (equipe: administrador e funcionário).
-
-(Se preferir editar o front com o "Live Server" do VS Code ou
-`python3 -m http.server 5500` dentro de `frontend/`, também funciona: nesse
-caso a API continua sendo o backend local em `127.0.0.1:8000`.)
-
-### Publicar no Render
-
-Veja o passo a passo em [`DEPLOY.md`](DEPLOY.md): um único serviço no Render
-entrega API e site.
-
-### 3. Testando
-
-1. Crie uma conta em **Cadastro**.
-2. Faça **Login**.
-3. Veja o **Cardápio** (dados reais vindos da API).
-4. Faça uma **Reserva** — na primeira vez o sistema pede um telefone de
-   contato (é assim que você "vira cliente formal" no backend, ver
-   `backend/README.md`).
-5. Depois de reservar, vá em **Pedidos**, monte um carrinho e finalize —
-   isso abre uma comanda automaticamente e envia o pedido pra cozinha.
-
-Se preferir testar como administrador, use a conta padrão:
+```bash
+cd backend
+python teste_fluxo.py
 ```
-email: admin@restaurante.com
-senha: admin123
-```
-(o login do site é o mesmo para todos: clientes caem no site e a equipe cai
-no **Painel da equipe**, em `/painel`. A documentação da API continua em
-`/docs`, mas não é mais necessária para o dia a dia.)
 
-## O que precisou ser mudado para conectar os dois
+Roda o fluxo completo (cadastro, reserva, comanda, pedido, permissões e login por
+cookie) em um banco temporário — não toca no seu `banco.db`.
 
-Você pediu pra eu não trocar o *tipo* de nenhum elemento (ex.: o botão que
-seleciona mesa continua sendo o mesmo card clicável de sempre) — todas as
-mudanças abaixo são só de dados/lógica, a interface continua a mesma:
+## Estrutura do backend
 
-- **Backend:** adicionado CORS em `main.py` (`CORSMiddleware`) — sem isso o
-  navegador bloqueia toda chamada do frontend pra API. Nenhuma regra de
-  negócio foi alterada.
-- **Backend:** criado `seed_dados.py` (opcional, só *adiciona* dados, nunca
-  apaga nada) pra popular mesas e produtos de exemplo, já que o banco só
-  tinha 1 produto de teste e 2 mesas.
-- **Frontend:** criado `api.js`, compartilhado por todas as páginas, com a
-  lógica de login/token (guardado no `localStorage` do navegador) e o
-  helper de chamadas à API.
-- **Frontend:** `login.html`, `cadastro.html`, `cardapio.html`,
-  `pedidos.html` e `reservas.html` passaram a usar dados reais da API em
-  vez dos dados fixos que existiam antes.
-- **Cardápio:** o backend tem 4 tipos de produto, gravados no banco como
-  `PRATO = 0`, `BEBIDA = 1`, `SOBREMESA = 2` e `ENTRADA = 3` (ver
-  `backend/constants.py`). O frontend traduz cada número para uma das 4 abas
-  em `TIPO_PARA_CATEGORIA` (`frontend/api.js`) — se um dia mudar a numeração,
-  converta os produtos já cadastrados e altere os dois lugares juntos.
-- **Fotos do cardápio:** o backend não guarda foto por produto (só nome,
-  descrição, preço, tipo e disponibilidade), então uso uma imagem genérica
-  por categoria em vez de uma foto por prato. Se um dia vocês adicionarem
-  um campo `imagem_url` no `Produto`, é rápido trocar isso por fotos reais.
-- **Mapa de mesas:** o layout original tinha duas mesas "redondas" e
-  espaços em branco só de enfeite — como o backend não guarda formato de
-  mesa, o mapa agora é gerado dinamicamente a partir das mesas reais
-  cadastradas (todas exibidas como o mesmo card, só variando número e
-  capacidade).
-- **Disponibilidade por data:** o backend controla a mesa como
-  disponível/reservada de forma **global** (não por data/horário
-  específico). Ou seja: a data e o horário que você escolhe no calendário
-  são gravados na reserva (pra referência), mas uma mesa reservada fica
-  bloqueada pra qualquer data até alguém cancelar — não existe agenda por
-  horário. Isso é uma limitação da modelagem atual do backend, não do
-  frontend; se quiser reservas por horário de verdade, dá pra evoluir o
-  modelo de `Mesas`/`Reserva` pra isso.
-- Corrigi também um pequeno bug que já existia no `script.js` do carrossel
-  da home (ele quebrava no console porque procurava um `.next`/`.prev`
-  que não existe no layout atual) — só adicionei checagens de segurança,
-  não mudei nada visual.
+| Arquivo | Responsabilidade |
+|---|---|
+| `main.py` | Monta o app: CORS, rotas e entrega do site |
+| `settings.py` | Todas as variáveis de ambiente (único lugar com `os.getenv`) |
+| `database.py` | Conexão, sessão por requisição e `Base` |
+| `models.py` | Tabelas |
+| `schemas.py` | Entrada/saída da API (com validações) |
+| `security.py` | Senhas (bcrypt), tokens JWT e cookies |
+| `dependencies.py` | Quem está logado, permissões e buscas reutilizadas pelas rotas |
+| `constants.py` | Tipos e status (os números são os gravados no banco) |
+| `bootstrap.py` | Admin e comandas criados no primeiro start |
+| `*_routes.py` | Endpoints de `auth`, `mesas`, `reservas`, `produtos`, `comandas`, `pedidos` |
+| `email_service.py` | Envio do código de recuperação de senha (Brevo) |
 
-## Dados de exemplo já no banco
+## Login por cookie
 
-- **1 admin:** `admin@restaurante.com` / `admin123`
-- **13 mesas** (capacidades variadas, de 2 a 8 lugares)
-- **20 produtos** (5 em cada categoria)
-- **20 comandas** livres (criadas automaticamente pelo backend)
+- `POST /auth/login` grava dois cookies **HttpOnly** (o JavaScript da página não consegue lê-los):
+  `access_token` (1 h, vai para toda a API) e `refresh_token` (7 dias, só vai para `/auth/*`).
+- O `api.js` envia os cookies sozinho e renova a sessão quando o acesso vence (`POST /auth/refresh`).
+  `POST /auth/logout` apaga os cookies.
+- **CSRF:** pedidos que alteram dados e usam cookie precisam do cabeçalho
+  `X-Requested-With: fetch` (o `api.js` já envia). Quem usa `Authorization: Bearer` (o `/docs`, testes) não precisa.
+- No navegador fica só um "recibo" sem segredo (`nome` e `tipo_usuario`) no `localStorage`, para escolher o menu.
+- Variáveis: `COOKIE_SECURE` (`true` em produção/HTTPS, `false` em http local) e
+  `COOKIE_SAMESITE` (`lax` quando site e API estão no mesmo endereço — o caso padrão).
+  Se hospedar o site em **outro domínio**, use `COOKIE_SAMESITE=none` e liste o site em
+  `CORS_ORIGINS`; alguns navegadores bloqueiam cookies de terceiros, então o recomendado é manter tudo no mesmo endereço.
 
-Quer resetar tudo e começar do zero? Apague `backend/banco.db` e suba a
-API de novo — ela recria o admin e as comandas sozinha. Se quiser os dados
-de exemplo (mesas/produtos) de volta, rode `python seed_dados.py` depois.
+## Regras de negócio (resumo)
 
-## Estrutura
+- Cadastro público cria sempre um **cliente** (tipo 0). Só o admin cria funcionário/admin.
+- O usuário só vira "cliente formal" na **primeira reserva** (informa o telefone). Só então pode abrir comanda e pedir.
+- Disponibilidade de mesa é calculada por horário: duas reservas da mesma mesa conflitam se
+  estiverem a menos de 2 h uma da outra (`RESERVA_DURACAO_HORAS`).
+- A comanda aberta é sempre a de menor número livre. Só fecha sem pedidos pendentes/em preparo.
+- Pedido: `pendente → em preparo → concluído`; pode ser cancelado enquanto pendente ou em preparo.
+  Itens só mudam com o pedido pendente. Pedidos cancelados não entram no total da comanda.
+- Excluir (usuário, pedido, reserva, mesa, produto) é sempre exclusivo do admin.
 
-```
-restaurante-full/
-├── backend/     API FastAPI (ver backend/README.md para as regras de negócio)
-└── frontend/    Site estático (HTML/CSS/JS puro, sem build)
-```
+## Publicar no Render (API + site em um único serviço)
+
+O backend agora entrega também a pasta `frontend/`. Resultado: **um endereço só**
+(ex.: `https://tcc-restaurante-8ecn.onrender.com`) com:
+
+| Endereço   | O que abre                                  |
+|------------|---------------------------------------------|
+| `/`        | site dos clientes                           |
+| `/painel`  | Painel da equipe (admin e funcionário)      |
+| `/docs`    | documentação da API (não precisa mais dela) |
+| `/saude`   | teste rápido: responde se a API está no ar  |
+
+### Opção A — atualizar o serviço que você já tem
+
+1. Substitua o conteúdo do repositório por esta versão e faça `git push`.
+   Confirme que **`backend/.env` não foi enviado** (o `.gitignore` já bloqueia).
+2. No Render, abra o serviço > **Settings** e ajuste:
+   - **Root Directory:** deixe vazio
+   - **Build Command:** `pip install -r backend/requirements.txt`
+   - **Start Command:** `cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/saude`
+3. Em **Environment**, mantenha o que já existe: `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`,
+   `DATABASE_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NOME`, e **adicione
+   `COOKIE_SECURE=true`** (o login agora usa cookies, que só devem trafegar por HTTPS).
+   `ALGORITHM` e `SMTP_*` não são mais necessárias; pode apagar.
+   Opcional: `ADMIN_EMAIL` e `ADMIN_SENHA` definem a conta admin criada num banco vazio.
+4. **Manual Deploy > Clear build cache & deploy.**
+
+Se o seu front estava publicado em outro lugar (Static Site, Netlify, GitHub
+Pages), desative-o: o endereço do Render passa a servir tudo. Com login por
+cookie, o recomendado é site e API no **mesmo endereço**. Manter o front em
+outro domínio exige `COOKIE_SAMESITE=none` e `CORS_ORIGINS=https://seu-front`, e
+navegadores que bloqueiam cookies de terceiros (Safari, por ex.) vão derrubar o
+login. Se o endereço do serviço no Render mudar, troque `URL_BACKEND_PRODUCAO` no `frontend/api.js`.
+
+### Opção B — serviço novo pelo `render.yaml`
+
+Render > **New > Blueprint** > escolha o repositório. Ele pede `DATABASE_URL`,
+`BREVO_API_KEY` e `EMAIL_FROM`. Atenção: o `SECRET_KEY` é gerado novo, então
+quem estava logado precisa entrar de novo.
+
+### Depois do deploy, teste nesta ordem
+
+1. `…/saude` mostra `{"mensagem": "API do restaurante funcionando"}`.
+2. `…/` abre o site e o cardápio carrega.
+3. `…/painel` > entre com `admin@restaurante.com` / `admin123`.
+4. Em **Usuários**, crie seu administrador com e-mail real, entre com ele e
+   exclua o administrador padrão (a senha padrão não pode ser trocada pela API).
+
+### Se o login mostrar erro
+
+Abra o navegador em F12 > **Network**, tente entrar e clique na chamada `login`:
+a coluna *Request URL* mostra para onde o site está enviando o login. Ela deve
+começar com o endereço do seu serviço no Render (ou `127.0.0.1:8000` local).
+
+### Pontos de atenção
+
+- **Chaves expostas:** o `.env` que veio no zip tem a chave do Brevo e a senha
+  SMTP. Se ele já foi para o GitHub ou circulou por chat/e-mail, gere chaves novas
+  (apagar o arquivo não limpa o histórico do Git).
+- **Banco:** em produção use o PostgreSQL (`DATABASE_URL`). O disco do Render
+  gratuito é apagado a cada deploy, então SQLite não serve lá.
+- **Banco novo/vazio:** a conta admin e as 20 comandas são criadas sozinhas.
+  Mesas e cardápio você cadastra pelo painel, ou roda `python seed_dados.py` na
+  sua máquina com a `DATABASE_URL` de produção no `backend/.env`.
+- **Plano gratuito dorme** após ~15 min sem acesso: a primeira visita pode levar
+  cerca de 1 minuto (o painel mostra um aviso enquanto espera).
+- **Alterações em tabelas** (alembic) não rodam sozinhas no deploy.
+- **CORS:** não é necessário em produção (mesma origem). O padrão só libera o
+  Live Server local; para outro site, defina `CORS_ORIGINS=https://seu-site` (sem `*`).
+- **Sessões antigas:** quem estava logado antes desta versão precisa entrar de novo (o formato do token mudou).
