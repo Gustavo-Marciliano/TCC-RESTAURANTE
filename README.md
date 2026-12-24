@@ -2,57 +2,35 @@
 
 Sistema de gerenciamento de restaurante desenvolvido com **Python, FastAPI, SQLAlchemy e HTML, CSS e JavaScript**.
 
-O projeto possui uma interface para clientes e um painel administrativo para a equipe do restaurante. O backend disponibiliza uma API REST responsável pelo gerenciamento de usuários, mesas, reservas, produtos, comandas e pedidos.
-
-Atualmente, o projeto utiliza **SQLite como banco de dados local**, sem depender de um serviço externo de banco de dados.
+O projeto conta com uma interface para clientes e um painel administrativo para a equipe do restaurante. O backend disponibiliza uma API REST responsável pelo gerenciamento de usuários, mesas, reservas, produtos, comandas e pedidos.
 
 ## Tecnologias utilizadas
 
-- **Python** — linguagem principal do backend.
-- **FastAPI** — construção da API REST.
-- **SQLAlchemy** — ORM e gerenciamento do banco de dados.
-- **SQLite** — armazenamento local dos dados.
-- **Alembic** — gerenciamento de migrações.
-- **Pydantic** — validação de dados.
-- **JWT** — autenticação e gerenciamento de sessões.
-- **HTML, CSS e JavaScript** — desenvolvimento do frontend.
+- Python
+- FastAPI
+- SQLAlchemy
+- SQLite
+- Alembic
+- Pydantic
+- JWT
+- HTML5
+- CSS3
+- JavaScript
 
-## Funcionalidades
+## Como executar localmente
 
-### Área do cliente
-- Cadastro e autenticação de usuários.
-- Visualização do cardápio.
-- Consulta de disponibilidade de mesas.
-- Realização e gerenciamento de reservas.
-- Abertura de comandas.
-- Realização e acompanhamento de pedidos.
-- Consulta de informações da conta.
-- Recuperação de senha por e-mail.
-
-### Painel administrativo
-- Gerenciamento de usuários e permissões.
-- Cadastro e gerenciamento de mesas.
-- Gerenciamento de produtos e cardápio.
-- Controle de reservas.
-- Gerenciamento de comandas.
-- Acompanhamento e atualização de pedidos.
-- Controle de acesso por tipo de usuário.
-
-## Como executar o projeto
-
-### 1. Pré-requisitos
+### Pré-requisitos
 
 - Python 3.12 ou superior.
-- Git (opcional, para clonar o repositório).
 
-### 2. Clonar o repositório
+### 1. Clonar o repositório
 
 ```bash
 git clone https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git
 cd TCC-RESTAURANTE
 ```
 
-### 3. Criar ambiente virtual
+### 2. Criar o ambiente virtual
 
 ```bash
 cd backend
@@ -71,39 +49,51 @@ Ativar o ambiente virtual:
 source .venv/bin/activate
 ```
 
-### 4. Instalar dependências
+### 3. Instalar as dependências
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Configurar variáveis de ambiente
+### 4. Configurar as variáveis de ambiente
 
-Crie seu arquivo `.env` utilizando o `.env.example` como referência.
+Crie o arquivo `.env` utilizando o `.env.example` como referência.
 
+**Windows:**
 ```bash
 copy .env.example .env
 ```
 
 Configure principalmente a variável `SECRET_KEY`, utilizando uma chave aleatória e segura.
 
-Para gerar uma chave:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
-```
-
-O banco SQLite será criado automaticamente como `banco.db` quando a aplicação for iniciada, caso não exista uma configuração de banco externo.
-
-### 6. Iniciar a aplicação
-
-Ainda dentro da pasta `backend`:
+### 5. Iniciar a aplicação
 
 ```bash
 uvicorn main:app --reload
 ```
 
-A aplicação estará disponível em:
+Na primeira inicialização, o backend cria automaticamente as tabelas do banco SQLite, as 20 comandas e uma conta administrativa.
+
+**Acesso administrativo padrão:**
+
+- E-mail: `admin@restaurante.com`
+- Senha: `admin123`
+
+As credenciais podem ser personalizadas pelas variáveis `ADMIN_EMAIL` e `ADMIN_SENHA`.
+
+Recomenda-se substituir as credenciais padrão após o primeiro acesso.
+
+### 6. Dados de demonstração
+
+Para adicionar mesas e produtos de exemplo ao cardápio, execute em outro terminal, dentro da pasta `backend`:
+
+```bash
+python seed_dados.py
+```
+
+O script adiciona os registros de demonstração sem excluir os dados existentes e pode ser executado mais de uma vez.
+
+## Acessos locais
 
 | Endereço | Descrição |
 |---|---|
@@ -114,140 +104,120 @@ A aplicação estará disponível em:
 
 ## Banco de dados
 
-O projeto utiliza SQLite localmente, dispensando a instalação ou contratação de um serviço externo de banco de dados.
+O projeto utiliza **SQLite como banco de dados local**, integrado ao SQLAlchemy.
 
-Na primeira inicialização, o sistema:
+Não é necessário contratar ou configurar um serviço externo de banco de dados para executar o projeto localmente.
 
-- Cria automaticamente as tabelas necessárias.
-- Cria uma conta administrativa, caso ainda não exista.
-- Cria 20 comandas, caso não existam comandas cadastradas.
+O comportamento da configuração é o seguinte:
 
-**Acesso administrativo padrão:**
+- Quando `DATABASE_URL` não está definida, o sistema utiliza SQLite (`banco.db`).
+- Quando `DATABASE_URL` está definida, o sistema utiliza o banco de dados indicado pela variável.
 
-| Campo | Valor |
-|---|---|
-| E-mail | admin@restaurante.com |
-| Senha | admin123 |
+O arquivo `banco.db` é criado localmente durante a inicialização da aplicação.
 
-Recomenda-se alterar as credenciais padrão e configurar `ADMIN_EMAIL` e `ADMIN_SENHA` no `.env`.
+Para começar com um banco vazio, encerre a aplicação e exclua o arquivo `backend/banco.db`. Na próxima inicialização, as tabelas e os registros iniciais serão criados novamente.
 
-### Dados de demonstração
-
-Para adicionar mesas e produtos de exemplo ao cardápio:
-
-```bash
-python seed_dados.py
-```
-
-O script adiciona somente os registros que ainda não existem, sem excluir os dados cadastrados.
-
-**Observação:** o arquivo `banco.db` é criado localmente e não deve ser enviado ao GitHub.
+**Importante:** o banco local não é compartilhado automaticamente com a versão publicada no Render.
 
 ## Testes
 
-O projeto possui um script para testar o fluxo completo da aplicação.
-
-Dentro da pasta `backend`, execute:
+Para executar os testes do fluxo completo da aplicação:
 
 ```bash
 python teste_fluxo.py
 ```
 
-O teste utiliza um banco SQLite temporário, sem modificar o banco de dados utilizado pela aplicação.
+O script utiliza um banco temporário, sem modificar o banco `banco.db` utilizado pela aplicação.
 
 São verificados:
 
 - Cadastro e autenticação.
-- Permissões de usuários.
 - Reservas.
 - Comandas.
-- Pedidos e atualização de status.
-- Cancelamento de pedidos.
-- Recuperação de senha.
-- Autenticação por cookies.
-- Controle de acesso e proteção CSRF.
+- Pedidos.
+- Permissões de usuários.
+- Login por cookie.
+- Controle de acesso.
 
-## Autenticação e segurança
+## Estrutura do backend
 
-O sistema utiliza autenticação baseada em JWT e cookies HttpOnly.
+| Arquivo | Responsabilidade |
+|---|---|
+| `main.py` | Inicialização da aplicação, rotas e entrega do frontend |
+| `settings.py` | Configurações e variáveis de ambiente |
+| `database.py` | Conexão com o banco, sessões e Base |
+| `models.py` | Modelos e estrutura das tabelas |
+| `schemas.py` | Validação dos dados de entrada e saída |
+| `security.py` | Senhas, JWT e cookies |
+| `dependencies.py` | Usuário autenticado, permissões e dependências |
+| `constants.py` | Tipos de usuários e status |
+| `bootstrap.py` | Criação inicial do administrador e das comandas |
+| `*_routes.py` | Endpoints de autenticação, mesas, reservas, produtos, comandas e pedidos |
+| `email_service.py` | Envio de códigos de recuperação de senha |
+
+## Login e autenticação por cookies
+
+O sistema utiliza autenticação JWT com cookies HttpOnly.
 
 - `access_token`: duração de 1 hora.
 - `refresh_token`: duração de 7 dias.
 - Renovação automática da sessão quando o token de acesso expira.
-- Logout com invalidação dos cookies.
-- Proteção CSRF para operações que modificam dados.
-- Senhas armazenadas utilizando hash.
-- Controle de permissões conforme o tipo de usuário.
+- Logout com remoção dos cookies.
 
-O frontend não possui acesso direto aos tokens, que são armazenados em cookies protegidos.
+O JavaScript do frontend não consegue acessar diretamente os tokens.
 
-## Estrutura do projeto
+### Proteção CSRF
 
-```text
-TCC-RESTAURANTE/
-│
-├── backend/
-│   ├── alembic/
-│   │   └── versions/
-│   │
-│   ├── main.py
-│   ├── settings.py
-│   ├── database.py
-│   ├── models.py
-│   ├── schemas.py
-│   ├── security.py
-│   ├── dependencies.py
-│   ├── constants.py
-│   ├── bootstrap.py
-│   │
-│   ├── auth_routes.py
-│   ├── mesas_routes.py
-│   ├── reservas_routes.py
-│   ├── produtos_routes.py
-│   ├── comandas_routes.py
-│   ├── order_routes.py
-│   │
-│   ├── email_service.py
-│   ├── seed_dados.py
-│   ├── teste_fluxo.py
-│   ├── requirements.txt
-│   └── .env.example
-│
-├── frontend/
-│   ├── index.html
-│   ├── cardapio.html
-│   ├── login.html
-│   ├── cadastro.html
-│   ├── painel.html
-│   ├── pedidos.html
-│   ├── reservas.html
-│   ├── conta.html
-│   ├── api.js
-│   ├── painel.js
-│   └── [arquivos CSS, JS e imagens]
-│
-├── render.yaml
-├── .gitignore
-└── README.md
-```
+As requisições que modificam dados e utilizam cookies precisam enviar o cabeçalho `X-Requested-With: fetch`, implementado no `api.js`.
 
-## Hospedagem
+Requisições utilizando `Authorization: Bearer`, como as realizadas pela documentação `/docs`, não precisam desse cabeçalho.
 
-O projeto possui configuração para publicação no Render por meio do arquivo `render.yaml`.
+### Aviso de cookies e LGPD
 
-O backend também disponibiliza os arquivos do frontend, permitindo que a API e o site sejam servidos pelo mesmo endereço.
+O arquivo `frontend/cookies.js` apresenta o aviso de cookies com as opções de aceitar ou recusar.
 
-**Importante sobre o banco de dados:** a configuração atual utiliza SQLite local quando não existe uma `DATABASE_URL`. Entretanto, o armazenamento padrão de instâncias gratuitas do Render não garante persistência dos arquivos. Isso significa que os dados cadastrados podem ser perdidos após reinicializações ou novos deploys.
+A escolha do usuário é armazenada no `localStorage`, enquanto os cookies essenciais de autenticação continuam funcionando.
 
-Para manter os dados permanentemente em produção, é necessário configurar um armazenamento persistente ou utilizar um serviço de banco de dados com persistência.
+## Regras de negócio
 
-## Observações
+- O cadastro público cria sempre um usuário do tipo cliente.
+- Somente o administrador pode criar funcionários e outros administradores.
+- O usuário passa a ser considerado cliente formal na primeira reserva, quando informa o telefone.
+- A disponibilidade das mesas é calculada considerando o intervalo de duração das reservas.
+- A comanda aberta é sempre a de menor número disponível.
+- Uma comanda só pode ser fechada quando não existem pedidos pendentes ou em preparo.
+- Os pedidos seguem o fluxo: `pendente → em preparo → concluído`.
+- Pedidos podem ser cancelados enquanto estiverem pendentes ou em preparo.
+- Os itens só podem ser alterados enquanto o pedido estiver pendente.
+- Pedidos cancelados não entram no total da comanda.
+- A exclusão de usuários, pedidos, reservas, mesas e produtos é exclusiva do administrador.
+
+## Demonstração online
+
+O projeto possui uma versão publicada no Render, disponibilizando o frontend e o backend em um único endereço.
+
+**A versão online está atualmente sem conexão com um banco de dados de produção.**
+
+Por esse motivo, funcionalidades que dependem de dados persistidos, como login, carregamento do cardápio, reservas, comandas e pedidos, não estão disponíveis na demonstração online.
+
+Para testar o sistema completo, incluindo cadastro, autenticação e gerenciamento de pedidos, recomenda-se executar o projeto localmente seguindo as instruções deste README.
+
+### Endpoints da versão online
+
+| Endereço | Descrição |
+|---|---|
+| `/` | Interface dos clientes |
+| `/painel` | Painel administrativo |
+| `/docs` | Documentação da API |
+| `/saude` | Verificação de funcionamento da API |
+
+## Segurança e configurações
 
 - Nunca envie arquivos `.env` para o GitHub.
-- Não compartilhe chaves secretas ou credenciais de serviços externos.
-- O arquivo `banco.db` é destinado ao uso local.
-- Alterações na estrutura das tabelas devem ser gerenciadas pelas migrações do Alembic.
-- A documentação `/docs` permite testar os endpoints diretamente pelo navegador.
+- Utilize chaves secretas próprias.
+- Não compartilhe credenciais administrativas.
+- O arquivo `banco.db` é destinado ao uso local e não deve ser versionado.
+- Para utilizar a aplicação em produção com persistência, é necessário configurar um banco de dados hospedado ou armazenamento persistente adequado.
 
 ---
 
