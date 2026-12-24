@@ -1,151 +1,254 @@
 # Restaurante — Frontend + Backend
 
-Site estático (`frontend/`, HTML/CSS/JS puro) servido pela API FastAPI (`backend/`).
-Um único serviço entrega as duas coisas.
+Sistema de gerenciamento de restaurante desenvolvido com **Python, FastAPI, SQLAlchemy e HTML, CSS e JavaScript**.
 
-## Como rodar
+O projeto possui uma interface para clientes e um painel administrativo para a equipe do restaurante. O backend disponibiliza uma API REST responsável pelo gerenciamento de usuários, mesas, reservas, produtos, comandas e pedidos.
+
+Atualmente, o projeto utiliza **SQLite como banco de dados local**, sem depender de um serviço externo de banco de dados.
+
+## Tecnologias utilizadas
+
+- **Python** — linguagem principal do backend.
+- **FastAPI** — construção da API REST.
+- **SQLAlchemy** — ORM e gerenciamento do banco de dados.
+- **SQLite** — armazenamento local dos dados.
+- **Alembic** — gerenciamento de migrações.
+- **Pydantic** — validação de dados.
+- **JWT** — autenticação e gerenciamento de sessões.
+- **HTML, CSS e JavaScript** — desenvolvimento do frontend.
+
+## Funcionalidades
+
+### Área do cliente
+- Cadastro e autenticação de usuários.
+- Visualização do cardápio.
+- Consulta de disponibilidade de mesas.
+- Realização e gerenciamento de reservas.
+- Abertura de comandas.
+- Realização e acompanhamento de pedidos.
+- Consulta de informações da conta.
+- Recuperação de senha por e-mail.
+
+### Painel administrativo
+- Gerenciamento de usuários e permissões.
+- Cadastro e gerenciamento de mesas.
+- Gerenciamento de produtos e cardápio.
+- Controle de reservas.
+- Gerenciamento de comandas.
+- Acompanhamento e atualização de pedidos.
+- Controle de acesso por tipo de usuário.
+
+## Como executar o projeto
+
+### 1. Pré-requisitos
+
+- Python 3.12 ou superior.
+- Git (opcional, para clonar o repositório).
+
+### 2. Clonar o repositório
+
+```bash
+git clone https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git
+cd TCC-RESTAURANTE
+```
+
+### 3. Criar ambiente virtual
 
 ```bash
 cd backend
+python -m venv .venv
+```
+
+Ativar o ambiente virtual:
+
+**Windows:**
+```bash
+.venv\Scripts\activate
+```
+
+**Linux / macOS:**
+```bash
+source .venv/bin/activate
+```
+
+### 4. Instalar dependências
+
+```bash
 pip install -r requirements.txt
-cp .env.example .env        # edite o SECRET_KEY (instruções dentro do arquivo)
+```
+
+### 5. Configurar variáveis de ambiente
+
+Crie seu arquivo `.env` utilizando o `.env.example` como referência.
+
+```bash
+copy .env.example .env
+```
+
+Configure principalmente a variável `SECRET_KEY`, utilizando uma chave aleatória e segura.
+
+Para gerar uma chave:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+O banco SQLite será criado automaticamente como `banco.db` quando a aplicação for iniciada, caso não exista uma configuração de banco externo.
+
+### 6. Iniciar a aplicação
+
+Ainda dentro da pasta `backend`:
+
+```bash
 uvicorn main:app --reload
 ```
 
-- Site dos clientes: http://127.0.0.1:8000
-- Painel da equipe: http://127.0.0.1:8000/painel
-- Documentação da API: http://127.0.0.1:8000/docs (use "Authorize" com e-mail e senha)
+A aplicação estará disponível em:
 
-No primeiro start o backend cria sozinho as tabelas, as 20 comandas e uma conta
-admin (`admin@restaurante.com` / `admin123`, ou o que estiver em `ADMIN_EMAIL`/`ADMIN_SENHA`).
-**Troque essa senha:** crie seu próprio admin em *Usuários* e exclua o padrão.
+| Endereço | Descrição |
+|---|---|
+| http://127.0.0.1:8000 | Site dos clientes |
+| http://127.0.0.1:8000/painel | Painel da equipe |
+| http://127.0.0.1:8000/docs | Documentação interativa da API |
+| http://127.0.0.1:8000/saude | Verificação de funcionamento da API |
 
-Mesas e cardápio de exemplo: `python seed_dados.py` (só adiciona, nunca apaga; pode rodar várias vezes).
-Para começar do zero localmente, apague `backend/banco.db` e suba a API de novo.
+## Banco de dados
+
+O projeto utiliza SQLite localmente, dispensando a instalação ou contratação de um serviço externo de banco de dados.
+
+Na primeira inicialização, o sistema:
+
+- Cria automaticamente as tabelas necessárias.
+- Cria uma conta administrativa, caso ainda não exista.
+- Cria 20 comandas, caso não existam comandas cadastradas.
+
+**Acesso administrativo padrão:**
+
+| Campo | Valor |
+|---|---|
+| E-mail | admin@restaurante.com |
+| Senha | admin123 |
+
+Recomenda-se alterar as credenciais padrão e configurar `ADMIN_EMAIL` e `ADMIN_SENHA` no `.env`.
+
+### Dados de demonstração
+
+Para adicionar mesas e produtos de exemplo ao cardápio:
+
+```bash
+python seed_dados.py
+```
+
+O script adiciona somente os registros que ainda não existem, sem excluir os dados cadastrados.
+
+**Observação:** o arquivo `banco.db` é criado localmente e não deve ser enviado ao GitHub.
 
 ## Testes
 
+O projeto possui um script para testar o fluxo completo da aplicação.
+
+Dentro da pasta `backend`, execute:
+
 ```bash
-cd backend
 python teste_fluxo.py
 ```
 
-Roda o fluxo completo (cadastro, reserva, comanda, pedido, permissões e login por
-cookie) em um banco temporário — não toca no seu `banco.db`.
+O teste utiliza um banco SQLite temporário, sem modificar o banco de dados utilizado pela aplicação.
 
-## Estrutura do backend
+São verificados:
 
-| Arquivo | Responsabilidade |
-|---|---|
-| `main.py` | Monta o app: CORS, rotas e entrega do site |
-| `settings.py` | Todas as variáveis de ambiente (único lugar com `os.getenv`) |
-| `database.py` | Conexão, sessão por requisição e `Base` |
-| `models.py` | Tabelas |
-| `schemas.py` | Entrada/saída da API (com validações) |
-| `security.py` | Senhas (bcrypt), tokens JWT e cookies |
-| `dependencies.py` | Quem está logado, permissões e buscas reutilizadas pelas rotas |
-| `constants.py` | Tipos e status (os números são os gravados no banco) |
-| `bootstrap.py` | Admin e comandas criados no primeiro start |
-| `*_routes.py` | Endpoints de `auth`, `mesas`, `reservas`, `produtos`, `comandas`, `pedidos` |
-| `email_service.py` | Envio do código de recuperação de senha (Brevo) |
+- Cadastro e autenticação.
+- Permissões de usuários.
+- Reservas.
+- Comandas.
+- Pedidos e atualização de status.
+- Cancelamento de pedidos.
+- Recuperação de senha.
+- Autenticação por cookies.
+- Controle de acesso e proteção CSRF.
 
-## Login por cookie
+## Autenticação e segurança
 
-- `POST /auth/login` grava dois cookies **HttpOnly** (o JavaScript da página não consegue lê-los):
-  `access_token` (1 h, vai para toda a API) e `refresh_token` (7 dias, só vai para `/auth/*`).
-- O `api.js` envia os cookies sozinho e renova a sessão quando o acesso vence (`POST /auth/refresh`).
-  `POST /auth/logout` apaga os cookies.
-- **CSRF:** pedidos que alteram dados e usam cookie precisam do cabeçalho
-  `X-Requested-With: fetch` (o `api.js` já envia). Quem usa `Authorization: Bearer` (o `/docs`, testes) não precisa.
-- **Aviso de cookies (LGPD):** `frontend/cookies.js` mostra o banner com *Aceitar* / *Recusar* em todas as páginas.
-  *Recusar* mantém só os cookies essenciais (o de login, que não depende de consentimento): o site e o login
-  funcionam igual. A escolha fica no `localStorage`, vale 12 meses e serve de gatilho para futuros cookies opcionais
-  (`consentimentoCookies.permiteOpcionais()`). O link "gerenciar preferências" está na Política de Privacidade.
-- No navegador fica só um "recibo" sem segredo (`nome` e `tipo_usuario`) no `localStorage`, para escolher o menu.
-- Variáveis: `COOKIE_SECURE` (`true` em produção/HTTPS, `false` em http local) e
-  `COOKIE_SAMESITE` (`lax` quando site e API estão no mesmo endereço — o caso padrão).
-  Se hospedar o site em **outro domínio**, use `COOKIE_SAMESITE=none` e liste o site em
-  `CORS_ORIGINS`; alguns navegadores bloqueiam cookies de terceiros, então o recomendado é manter tudo no mesmo endereço.
+O sistema utiliza autenticação baseada em JWT e cookies HttpOnly.
 
-## Regras de negócio (resumo)
+- `access_token`: duração de 1 hora.
+- `refresh_token`: duração de 7 dias.
+- Renovação automática da sessão quando o token de acesso expira.
+- Logout com invalidação dos cookies.
+- Proteção CSRF para operações que modificam dados.
+- Senhas armazenadas utilizando hash.
+- Controle de permissões conforme o tipo de usuário.
 
-- Cadastro público cria sempre um **cliente** (tipo 0). Só o admin cria funcionário/admin.
-- O usuário só vira "cliente formal" na **primeira reserva** (informa o telefone). Só então pode abrir comanda e pedir.
-- Disponibilidade de mesa é calculada por horário: duas reservas da mesma mesa conflitam se
-  estiverem a menos de 2 h uma da outra (`RESERVA_DURACAO_HORAS`).
-- A comanda aberta é sempre a de menor número livre. Só fecha sem pedidos pendentes/em preparo.
-- Pedido: `pendente → em preparo → concluído`; pode ser cancelado enquanto pendente ou em preparo.
-  Itens só mudam com o pedido pendente. Pedidos cancelados não entram no total da comanda.
-- Excluir (usuário, pedido, reserva, mesa, produto) é sempre exclusivo do admin.
+O frontend não possui acesso direto aos tokens, que são armazenados em cookies protegidos.
 
-## Publicar no Render (API + site em um único serviço)
+## Estrutura do projeto
 
-O backend agora entrega também a pasta `frontend/`. Resultado: **um endereço só**
-(ex.: `https://tcc-restaurante-8ecn.onrender.com`) com:
+```text
+TCC-RESTAURANTE/
+│
+├── backend/
+│   ├── alembic/
+│   │   └── versions/
+│   │
+│   ├── main.py
+│   ├── settings.py
+│   ├── database.py
+│   ├── models.py
+│   ├── schemas.py
+│   ├── security.py
+│   ├── dependencies.py
+│   ├── constants.py
+│   ├── bootstrap.py
+│   │
+│   ├── auth_routes.py
+│   ├── mesas_routes.py
+│   ├── reservas_routes.py
+│   ├── produtos_routes.py
+│   ├── comandas_routes.py
+│   ├── order_routes.py
+│   │
+│   ├── email_service.py
+│   ├── seed_dados.py
+│   ├── teste_fluxo.py
+│   ├── requirements.txt
+│   └── .env.example
+│
+├── frontend/
+│   ├── index.html
+│   ├── cardapio.html
+│   ├── login.html
+│   ├── cadastro.html
+│   ├── painel.html
+│   ├── pedidos.html
+│   ├── reservas.html
+│   ├── conta.html
+│   ├── api.js
+│   ├── painel.js
+│   └── [arquivos CSS, JS e imagens]
+│
+├── render.yaml
+├── .gitignore
+└── README.md
+```
 
-| Endereço   | O que abre                                  |
-|------------|---------------------------------------------|
-| `/`        | site dos clientes                           |
-| `/painel`  | Painel da equipe (admin e funcionário)      |
-| `/docs`    | documentação da API (não precisa mais dela) |
-| `/saude`   | teste rápido: responde se a API está no ar  |
+## Hospedagem
 
-### Opção A — atualizar o serviço que você já tem
+O projeto possui configuração para publicação no Render por meio do arquivo `render.yaml`.
 
-1. Substitua o conteúdo do repositório por esta versão e faça `git push`.
-   Confirme que **`backend/.env` não foi enviado** (o `.gitignore` já bloqueia).
-2. No Render, abra o serviço > **Settings** e ajuste:
-   - **Root Directory:** deixe vazio
-   - **Build Command:** `pip install -r backend/requirements.txt`
-   - **Start Command:** `cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT`
-   - **Health Check Path:** `/saude`
-3. Em **Environment**, mantenha o que já existe: `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`,
-   `DATABASE_URL`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NOME`, e **adicione
-   `COOKIE_SECURE=true`** (o login agora usa cookies, que só devem trafegar por HTTPS).
-   `ALGORITHM` e `SMTP_*` não são mais necessárias; pode apagar.
-   Opcional: `ADMIN_EMAIL` e `ADMIN_SENHA` definem a conta admin criada num banco vazio.
-4. **Manual Deploy > Clear build cache & deploy.**
+O backend também disponibiliza os arquivos do frontend, permitindo que a API e o site sejam servidos pelo mesmo endereço.
 
-Se o seu front estava publicado em outro lugar (Static Site, Netlify, GitHub
-Pages), desative-o: o endereço do Render passa a servir tudo. Com login por
-cookie, o recomendado é site e API no **mesmo endereço**. Manter o front em
-outro domínio exige `COOKIE_SAMESITE=none` e `CORS_ORIGINS=https://seu-front`, e
-navegadores que bloqueiam cookies de terceiros (Safari, por ex.) vão derrubar o
-login. Se o endereço do serviço no Render mudar, troque `URL_BACKEND_PRODUCAO` no `frontend/api.js`.
+**Importante sobre o banco de dados:** a configuração atual utiliza SQLite local quando não existe uma `DATABASE_URL`. Entretanto, o armazenamento padrão de instâncias gratuitas do Render não garante persistência dos arquivos. Isso significa que os dados cadastrados podem ser perdidos após reinicializações ou novos deploys.
 
-### Opção B — serviço novo pelo `render.yaml`
+Para manter os dados permanentemente em produção, é necessário configurar um armazenamento persistente ou utilizar um serviço de banco de dados com persistência.
 
-Render > **New > Blueprint** > escolha o repositório. Ele pede `DATABASE_URL`,
-`BREVO_API_KEY` e `EMAIL_FROM`. Atenção: o `SECRET_KEY` é gerado novo, então
-quem estava logado precisa entrar de novo.
+## Observações
 
-### Depois do deploy, teste nesta ordem
+- Nunca envie arquivos `.env` para o GitHub.
+- Não compartilhe chaves secretas ou credenciais de serviços externos.
+- O arquivo `banco.db` é destinado ao uso local.
+- Alterações na estrutura das tabelas devem ser gerenciadas pelas migrações do Alembic.
+- A documentação `/docs` permite testar os endpoints diretamente pelo navegador.
 
-1. `…/saude` mostra `{"mensagem": "API do restaurante funcionando"}`.
-2. `…/` abre o site e o cardápio carrega.
-3. `…/painel` > entre com `admin@restaurante.com` / `admin123`.
-4. Em **Usuários**, crie seu administrador com e-mail real, entre com ele e
-   exclua o administrador padrão (a senha padrão não pode ser trocada pela API).
+---
 
-### Se o login mostrar erro
-
-Abra o navegador em F12 > **Network**, tente entrar e clique na chamada `login`:
-a coluna *Request URL* mostra para onde o site está enviando o login. Ela deve
-começar com o endereço do seu serviço no Render (ou `127.0.0.1:8000` local).
-
-### Pontos de atenção
-
-- **Chaves expostas:** o `.env` que veio no zip tem a chave do Brevo e a senha
-  SMTP. Se ele já foi para o GitHub ou circulou por chat/e-mail, gere chaves novas
-  (apagar o arquivo não limpa o histórico do Git).
-- **Banco:** em produção use o PostgreSQL (`DATABASE_URL`). O disco do Render
-  gratuito é apagado a cada deploy, então SQLite não serve lá.
-- **Banco novo/vazio:** a conta admin e as 20 comandas são criadas sozinhas.
-  Mesas e cardápio você cadastra pelo painel, ou roda `python seed_dados.py` na
-  sua máquina com a `DATABASE_URL` de produção no `backend/.env`.
-- **Plano gratuito dorme** após ~15 min sem acesso: a primeira visita pode levar
-  cerca de 1 minuto (o painel mostra um aviso enquanto espera).
-- **Alterações em tabelas** (alembic) não rodam sozinhas no deploy.
-- **CORS:** não é necessário em produção (mesma origem). O padrão só libera o
-  Live Server local; para outro site, defina `CORS_ORIGINS=https://seu-site` (sem `*`).
-- **Sessões antigas:** quem estava logado antes desta versão precisa entrar de novo (o formato do token mudou).
+**Projeto desenvolvido como Trabalho de Conclusão de Curso (TCC) — Desenvolvimento de Sistemas.**
